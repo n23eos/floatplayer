@@ -322,10 +322,14 @@ YTFP.pip = (() => {
     // надпись сами — плашкой под основной панелью: кружок канала и текст.
     const titleBar = pipWindow.document.createElement("div");
     titleBar.className = "ytfp-title";
-    // Компактный режим — тот же, что у панели: название всплывает вместе
-    // с ней при наведении, а без курсора в окне видно только видео.
+    const timeBadge = pipWindow.document.createElement("span");
+    timeBadge.className = "ytfp-time-badge";
+    timeBadge.hidden = true;
+    // Компактный режим — тот же, что у панели: название и время всплывают
+    // вместе с ней при наведении, а без курсора в окне видно только видео.
     const applyTitleSettings = settings => {
       titleBar.classList.toggle("ytfp-title--compact", settings.compactMode);
+      timeBadge.classList.toggle("ytfp-title--compact", settings.compactMode);
       pipWindow.document.body.dataset.compact = String(settings.compactMode || isShorts);
     };
     applyTitleSettings(YTFP.settings.get());
@@ -385,15 +389,19 @@ YTFP.pip = (() => {
 
     // Видео меняется без перезагрузки (очередь, рекомендации, «вперёд»),
     // поэтому следим за заголовком страницы и обновляем надпись.
-    // Наблюдаем <head>, а не сам <title>: при SPA-навигации YouTube иногда
-    // заменяет элемент целиком, и слушатель на старом элементе умирает.
-    // YouTube правит <head> часто (стили, meta), а нас интересует только
-    // заголовок — поэтому сверяемся с текущим значением перед записью.
+    // Коалесцируем пачки мутаций <head> (YouTube часто меняет стили/meta),
+    // чтобы не сканировать DOM на каждый чих.
+    let titleSyncTimer = null;
     const titleObserver = new MutationObserver(() => {
-      if (!state || pipWindow.closed) {
+      if (!state || pipWindow.closed || titleSyncTimer !== null) {
         return;
       }
-      applyTitle();
+      titleSyncTimer = setTimeout(() => {
+        titleSyncTimer = null;
+        if (state && !pipWindow.closed) {
+          applyTitle();
+        }
+      }, 100);
     });
     titleObserver.observe(document.head, {
       childList: true,
@@ -467,10 +475,13 @@ YTFP.pip = (() => {
     // размер с остальными кнопками, а это самое частое действие в окне.
     const reactions = YTFP.pipReactions.build(pipWindow.document);
 
-    // Сверху — только подпись: что играет и чей канал.
+    // Сверху — подпись (что играет и чей канал) и компактное время обычного видео.
     const topStack = pipWindow.document.createElement("div");
     topStack.className = "ytfp-top";
-    topStack.append(titleBar);
+    const topRow = pipWindow.document.createElement("div");
+    topRow.className = "ytfp-top-row";
+    topRow.append(titleBar, timeBadge);
+    topStack.append(topRow);
     pipWindow.document.body.appendChild(topStack);
     // Оценки — в левом нижнем углу, на одной линии с панелью. В шортсах окно
     // узкое и угол занят, поэтому там они уезжают в отдельный ряд панели
@@ -530,6 +541,11 @@ YTFP.pip = (() => {
           }
         }
       : () => {
+          YTFP.sleepTimer.resume();
+          if (YTFP.settings.get().playlistsEnabled && YTFP.playlists?.isActive()) {
+            YTFP.playlists.prev();
+            return;
+          }
           // Кнопку читаем только как признак «предыдущее видео есть»,
           // сам переход делает хоткей страницы (см. pressPageHotkey).
           const button = playerEl.querySelector(".ytp-prev-button");
@@ -552,6 +568,15 @@ YTFP.pip = (() => {
           }
         }
       : () => {
+          YTFP.sleepTimer.resume();
+          if (YTFP.settings.get().playlistsEnabled && YTFP.playlists?.isActive()) {
+            YTFP.playlists.next();
+            return;
+          }
+          if (YTFP.watchQueue.get().items.length > 0) {
+            YTFP.watchQueue.playNext();
+            return;
+          }
           // Кнопка — только признак «следующее видео есть».
           if (playerEl.querySelector(".ytp-next-button")) {
             pressPageHotkey(NEXT_VIDEO_HOTKEY);
@@ -582,6 +607,7 @@ YTFP.pip = (() => {
         getVideo: getMovedVideo,
         isShorts
       }),
+      onOpenPlaylists: !isShorts ? () => related.openTab("playlists") : null,
       onPrev: goPrev,
       onNext: goNext
     });
@@ -614,21 +640,27 @@ YTFP.pip = (() => {
       if (event?.type === 'pointerdown') keyboardNavigation = false;
       uiBody.classList.remove('ytfp-ui-hidden');
       clearTimeout(idleTimer);
-      if (!event?.target?.closest('.ytfp-bottom, .ytfp-progress-wrap, .ytfp-more-panel, .ytfp-chapters-ui, .ytfp-chapters-list, [data-ytfp-tool-popover]')) idleTimer = setTimeout(hideUi,2200);
+      if (!event?.target?.closest('.ytfp-bottom, .ytfp-progress-wrap, .ytfp-more-panel, .ytfp-chapters-ui, .ytfp-chapters-list, [data-ytfp-tool-popover], .ytfp-related-panel, .ytfp-related-toggle, .ytfp-chat-panel, .ytfp-reactions')) idleTimer = setTimeout(hideUi,2200);
     }
-    function keyUi(event) { if (event.key === 'Tab' || event.target?.closest?.('.ytfp-bottom, .ytfp-chapters-ui, .ytfp-more-panel, [data-ytfp-tool-popover]')) { keyboardNavigation = true; showUi(event); } }
+    function keyUi(event) { if (event.key === 'Tab' || event.target?.closest?.('.ytfp-bottom, .ytfp-chapters-ui, .ytfp-more-panel, [data-ytfp-tool-popover], .ytfp-related-panel, .ytfp-chat-panel')) { keyboardNavigation = true; showUi(event); } }
     uiDoc.addEventListener('pointermove',showUi,true);
     uiDoc.addEventListener('pointerdown',showUi,true);
     uiDoc.addEventListener('click',showUi,true);
     uiDoc.addEventListener('keydown',keyUi,true);
     uiDoc.documentElement.addEventListener('pointerleave',hideUi);
     pipWindow.addEventListener('blur',hideUi);
+    const resumeSleep = () => YTFP.sleepTimer.resume();
+    uiDoc.addEventListener("pointerdown", resumeSleep, true);
+    uiDoc.addEventListener("keydown", resumeSleep, true);
     const cleanupUi = () => {
       chapterLayout?.disconnect(); pipWindow.removeEventListener('resize',placeChapterLabel);
       clearTimeout(idleTimer);
+      clearTimeout(titleSyncTimer);
       uiDoc.removeEventListener('pointermove',showUi,true); uiDoc.removeEventListener('pointerdown',showUi,true); uiDoc.removeEventListener('click',showUi,true);
       uiDoc.removeEventListener('keydown',keyUi,true); uiDoc.documentElement.removeEventListener('pointerleave',hideUi);
       pipWindow.removeEventListener('blur',hideUi);
+      uiDoc.removeEventListener("pointerdown", resumeSleep, true);
+      uiDoc.removeEventListener("keydown", resumeSleep, true);
     };
     hideUi();
 
@@ -761,23 +793,50 @@ YTFP.pip = (() => {
     });
 
     // Смена видео в окне (рекомендации, плейлист, следующий шортс) —
-    // новые пропорции: перекладываем плеер и подгоняем окно.
-    const movedVideo = getMovedVideo();
+    // новые пропорции и компактный индикатор времени; перепривязываемся при замене <video>.
     const onAspectChange = () => {
       layoutPlayer();
       if (YTFP.settings.get().autoFit) snapToVideoAspect();
     };
-    if (movedVideo) {
-      movedVideo.addEventListener("loadedmetadata", onAspectChange);
-      state.aspectVideo = movedVideo;
-      state.onAspectChange = onAspectChange;
-    }
+    const refreshTimeBadge = () => {
+      const current = getMovedVideo();
+      if (
+        isShorts ||
+        !current ||
+        YTFP.playerApi.isAdShowing(current) ||
+        YTFP.playerApi.isLive(current) ||
+        !Number.isFinite(current.duration) ||
+        current.duration <= 0
+      ) {
+        timeBadge.hidden = true;
+        return;
+      }
+      const nextText = `${YTFP.utils.formatTime(current.currentTime)} / ${YTFP.utils.formatTime(current.duration)}`;
+      if (timeBadge.textContent !== nextText) {
+        timeBadge.textContent = nextText;
+      }
+      timeBadge.hidden = false;
+    };
+    const videoBinding = YTFP.ui.observeVideo(getMovedVideo, (current) => {
+      current.addEventListener("loadedmetadata", onAspectChange);
+      current.addEventListener("timeupdate", refreshTimeBadge);
+      current.addEventListener("loadedmetadata", refreshTimeBadge);
+      current.addEventListener("durationchange", refreshTimeBadge);
+      current.addEventListener("emptied", refreshTimeBadge);
+      refreshTimeBadge();
+      return () => {
+        current.removeEventListener("loadedmetadata", onAspectChange);
+        current.removeEventListener("timeupdate", refreshTimeBadge);
+        current.removeEventListener("loadedmetadata", refreshTimeBadge);
+        current.removeEventListener("durationchange", refreshTimeBadge);
+        current.removeEventListener("emptied", refreshTimeBadge);
+      };
+    }, { playerRoot: playerEl });
+    state.videoBinding = videoBinding;
 
     YTFP.shortsRuntime.sync();
 
     YTFP.sleepTimer.attachVideo();
-    pipWindow.document.addEventListener("pointerdown", () => YTFP.sleepTimer.resume(), true);
-    pipWindow.document.addEventListener("keydown", () => YTFP.sleepTimer.resume(), true);
 
     // YouTube мог поставить inline-размеры под старый контейнер — пересчёт.
     layoutPlayer();
@@ -808,7 +867,7 @@ YTFP.pip = (() => {
     dispatchDocumentPipEvent(DOCUMENT_PIP_CLOSED_EVENT);
     const {
       playerEl, placeholder, overlay, controls, progress, related, nav, chat, reactions,
-      wheel, resizeTimer, aspectVideo, onAspectChange, shortsVideo, onShortsTime,
+      wheel, resizeTimer, videoBinding, shortsVideo, onShortsTime,
       titleObserver, titleTicker
     } = state;
     // Сначала гасим таймеры и слушатели, потом обнуляем state.
@@ -819,9 +878,7 @@ YTFP.pip = (() => {
     if (titleObserver) {
       titleObserver.disconnect();
     }
-    if (aspectVideo && onAspectChange) {
-      aspectVideo.removeEventListener("loadedmetadata", onAspectChange);
-    }
+    videoBinding?.cleanup();
     if (shortsVideo && onShortsTime) {
       shortsVideo.removeEventListener("timeupdate", onShortsTime);
     }

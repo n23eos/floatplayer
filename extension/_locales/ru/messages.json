@@ -808,5 +808,119 @@
   },
   "pawplayPromoAction": {
     "message": "Открыть PawPlay"
+  },
+  "muteTooltip": {
+    "message": "Выключить звук"
+  },
+  "unmuteTooltip": {
+    "message": "Включить звук"
+  },
+  "queueClear": {
+    "message": "Очистить"
+  },
+  "playlistsTitle": {
+    "message": "Плейлисты"
+  },
+  "optPlaylistsLabel": {
+    "message": "Личные плейлисты"
+  },
+  "optPlaylistsHint": {
+    "message": "Составляйте и слушайте собственные плейлисты YouTube в мини-плеере, на панели страницы и на главной. Хранятся локально на устройстве; по умолчанию выключено."
+  },
+  "playlistsEmptySummary": {
+    "message": "Нет сохранённых плейлистов"
+  },
+  "playlistsVideosCount": {
+    "message": "Видео"
+  },
+  "playlistsExport": {
+    "message": "Экспорт JSON"
+  },
+  "playlistsImport": {
+    "message": "Импорт JSON"
+  },
+  "playlistsClear": {
+    "message": "Очистить плейлисты"
+  },
+  "playlistsExported": {
+    "message": "Плейлисты экспортированы"
+  },
+  "playlistsImported": {
+    "message": "Импортировано плейлистов"
+  },
+  "playlistsImportEmpty": {
+    "message": "В файле не найдено подходящих плейлистов"
+  },
+  "playlistsImportError": {
+    "message": "Не удалось импортировать файл. Проверьте формат JSON."
+  },
+  "playlistsCleared": {
+    "message": "Плейлисты очищены"
+  },
+  "playlistDefaultName": {
+    "message": "Мой плейлист"
+  },
+  "playlistAddVideo": {
+    "message": "Добавить в плейлист"
+  },
+  "playlistRemoveVideo": {
+    "message": "Убрать из плейлиста"
+  },
+  "playlistAddCurrent": {
+    "message": "+ Текущее видео"
+  },
+  "playlistInCurrent": {
+    "message": "✓ В плейлисте"
+  },
+  "playlistAdded": {
+    "message": "Добавлено в плейлист"
+  },
+  "playlistSelect": {
+    "message": "Выбрать плейлист"
+  },
+  "playlistCreate": {
+    "message": "Новый плейлист"
+  },
+  "playlistRename": {
+    "message": "Переименовать плейлист"
+  },
+  "playlistDelete": {
+    "message": "Удалить плейлист"
+  },
+  "playlistDeleteConfirm": {
+    "message": "Удалить плейлист?"
+  },
+  "playlistNamePlaceholder": {
+    "message": "Название плейлиста"
+  },
+  "playlistSave": {
+    "message": "Сохранить"
+  },
+  "playlistCancel": {
+    "message": "Отмена"
+  },
+  "playlistPlay": {
+    "message": "Играть"
+  },
+  "playlistStop": {
+    "message": "Стоп"
+  },
+  "playlistShuffle": {
+    "message": "Перемешать"
+  },
+  "playlistRepeat": {
+    "message": "Повтор плейлиста"
+  },
+  "playlistEmptyList": {
+    "message": "Пока нет плейлистов"
+  },
+  "playlistCreateHint": {
+    "message": "Создайте плейлист или добавьте текущее видео."
+  },
+  "playlistEmptyItems": {
+    "message": "Плейлист пуст. Добавьте видео отсюда или из рекомендаций."
+  },
+  "playlistNavError": {
+    "message": "Не удалось открыть видео. Повторите."
   }
 }

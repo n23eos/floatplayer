@@ -42,6 +42,12 @@ YTFP.watchQueue = (() => {
     await save();
   }
   async function remove(id) { await ready; if (busy) return; items = items.filter(item => item.videoId !== id); await save(); }
+  async function clear() {
+    await ready;
+    if (busy || !items.length) return;
+    items = [];
+    await save();
+  }
   async function move(id, direction) {
     await ready;
     if (busy) return;
@@ -49,6 +55,19 @@ YTFP.watchQueue = (() => {
     if (index < 0 || next < 0 || next >= items.length) return;
     [items[index], items[next]] = [items[next], items[index]];
     await save();
+  }
+  async function playItem(videoId) {
+    await ready;
+    if (!loaded) { await restore(); if (!loaded) return false; }
+    if (busy) return false;
+    const entry = items.find(item => item.videoId === videoId);
+    if (!entry) return false;
+    busy = true; error = false; emit();
+    const ok = await YTFP.navigation.go(entry.videoId);
+    if (ok) items = items.filter(item => item.videoId !== entry.videoId);
+    busy = false;
+    if (ok) await save(); else { error = true; emit(); }
+    return ok;
   }
   async function playNext() {
     await ready;
@@ -65,7 +84,7 @@ YTFP.watchQueue = (() => {
     return true;
   }
   async function retry() { await ready; if (!loaded) await restore(); else await save(); }
-  return { ready, add, remove, move, playNext, retry,
+  return { ready, add, remove, clear, move, playItem, playNext, retry,
     get: () => ({ items: [...items], error, busy }),
     onChange: fn => listeners.add(fn), offChange: fn => listeners.delete(fn) };
 })();

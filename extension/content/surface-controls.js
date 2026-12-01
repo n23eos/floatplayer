@@ -131,6 +131,11 @@ body.ytfp-night--warm video.html5-main-video { filter:url(#ytfp-night-warm); }
 body.ytfp-night--deep video.html5-main-video { filter:url(#ytfp-night-deep); }
 .ytfp-history-list { max-height:220px; overflow:auto; width:220px; max-width:60vw; }
 .ytfp-history-list button { display:block; width:100%; text-align:left; margin:3px 0; white-space:normal; }
+.ytfp-page-pl-list { display:flex; flex-direction:column; gap:4px; max-height:180px; overflow:auto; min-width:180px; }
+.ytfp-page-pl-list button { width:100%; text-align:left; justify-content:flex-start; }
+.ytfp-page-pl-list button[aria-pressed=true] { background:#a82020; }
+.ytfp-page-pl-form { display:flex; gap:4px; margin-top:6px; }
+.ytfp-page-pl-form input { flex:1; min-width:0; padding:5px 7px; border-radius:8px; border:1px solid #ffffff30; background:#2b2b30; color:#fff; font:inherit; }
 .ytfp-short-nav { position:absolute; bottom:48px; left:50%; transform:translateX(-50%); z-index:10010; display:flex; gap:4px; }
 @media(max-height:500px) { .ytfp-shorts-side { top:44px; gap:3px; } .ytfp-shorts-side button, .ytfp-shorts-side summary { padding:5px; min-height:28px; } }
 `;

@@ -266,7 +266,14 @@ var YTFP = globalThis.YTFP || (globalThis.YTFP = {});
     YTFP.sleepTimer.attachVideo();
     YTFP.shortsRuntime.sync();
     YTFP.channelProfiles.sync();
-    if (YTFP.playerApi.isPlayerPage()) YTFP.videoMetadata.refresh().then(() => YTFP.channelProfiles.sync());
+    if (YTFP.playerApi.isPlayerPage()) {
+      const currentId = YTFP.playerApi.getVideoId();
+      if (currentId && !YTFP.videoMetadata.get(document, currentId)?.channelId) {
+        YTFP.videoMetadata.refresh().then((found) => {
+          if (found?.channelId) YTFP.channelProfiles.sync();
+        });
+      }
+    }
   }
 
   const GUARD_INTERVAL_MS = 2000;

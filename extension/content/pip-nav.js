@@ -158,7 +158,7 @@ YTFP.pipNav = (() => {
         return;
       }
       // Наши элементы и любые кнопки обрабатывают клики сами.
-      if (target.closest("button, input, select, .ytfp-bottom, .ytfp-nav, .ytfp-progress-wrap, .ytfp-related-root, .ytfp-center-badge")) {
+      if (target.closest("button, input, select, .ytfp-bottom, .ytfp-nav, .ytfp-progress-wrap, .ytfp-related-root, .ytfp-chat-root, .ytfp-more-panel, .ytfp-chapters-ui, .ytfp-chapters-list, [data-ytfp-tool-popover], .ytfp-reactions, .ytfp-center-badge")) {
         return;
       }
       if (target.closest("#movie_player, #shorts-player")) {
@@ -175,11 +175,15 @@ YTFP.pipNav = (() => {
     }
     pipDocument.addEventListener("click", onDocumentClick, true);
 
-    const video = getVideo();
-    if (video) {
+    const videoBinding = YTFP.ui.observeVideo(getVideo, (video) => {
       video.addEventListener("play", refreshPlayState);
       video.addEventListener("pause", refreshPlayState);
-    }
+      refreshPlayState();
+      return () => {
+        video.removeEventListener("play", refreshPlayState);
+        video.removeEventListener("pause", refreshPlayState);
+      };
+    });
     refreshPlayState();
 
     // Ряд кнопок в корень не кладём: его забирает нижняя капсула
@@ -190,11 +194,7 @@ YTFP.pipNav = (() => {
     function cleanup() {
       clearTimeout(seekIndicatorTimer);
       pipDocument.removeEventListener("click", onDocumentClick, true);
-      // Тот же элемент, на который вешали, — не результат нового getVideo().
-      if (video) {
-        video.removeEventListener("play", refreshPlayState);
-        video.removeEventListener("pause", refreshPlayState);
-      }
+      videoBinding.cleanup();
     }
 
     // element — слой поверх видео, row — ряд кнопок для нижней капсулы.

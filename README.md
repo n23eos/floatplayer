@@ -14,6 +14,21 @@ _[Русская версия](README.ru.md)_
 - Privacy policy — [PRIVACY.md](PRIVACY.md)
 - Author — [@Raincoat_talk](https://x.com/Raincoat_talk)
 
+## Version 1.23.0
+
+- **Personal playlists (off by default)**: enable in Settings to build and play
+  your own local YouTube playlists right inside the mini-player, page panel, and
+  homepage thumbnails. Supports multiple playlists, reordering, duplicate
+  protection, shuffle, repeat, live toggling without reopening PiP, and JSON
+  export/import in Settings.
+- **Reliability & UX polish**: controls, play/pause badge, time display, and
+  queue auto-advance now rebind cleanly if YouTube replaces `<video>`; fixed
+  overlapping action buttons in recommendation/queue cards and raised the side
+  drawer above the bottom controls in narrow windows; added click-to-play and
+  Clear for the queue, Next-button queue priority, clickable Mute/Unmute on the
+  volume icon, compact time display in the PiP header, Escape dismissal for side
+  panels, and lighter `<head>`/metadata observers.
+
 ## Version 1.22.1
 
 Live timing uses YouTube's native indicators instead of an inflated media

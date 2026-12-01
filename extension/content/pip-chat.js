@@ -196,6 +196,18 @@ YTFP.pipChat = (() => {
       }
     }
 
+    function onKeyDown(event) {
+      if (event.key === "Escape" && isOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        if (toggle.isConnected && !toggle.closest("[hidden]")) {
+          toggle.focus({ preventScroll: true });
+        }
+      }
+    }
+    pipDocument.addEventListener("keydown", onKeyDown);
+
     refresh();
     const onNavigate = () => refresh();
     document.addEventListener("yt-navigate-finish", onNavigate);
@@ -203,6 +215,7 @@ YTFP.pipChat = (() => {
 
     function cleanup() {
       clearInterval(ticker);
+      pipDocument.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("yt-navigate-finish", onNavigate);
       YTFP.settings.offChange(applyPanelOpacity);
       frame.removeEventListener("load", makeFrameTransparent);

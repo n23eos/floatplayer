@@ -13,7 +13,7 @@ YTFP.pipMenu = (() => {
     const groups = [
       ["menuPlayback", "Playback", ["playback", "ab", "loop", "autoplay", "sleep"]],
       ["menuView", "Appearance", ["night", "captions", "size", "position"]],
-      ["menuVideo", "Video", ["history", "comments", "copy", "profile"]]
+      ["menuVideo", "Video", ["playlists", "history", "comments", "copy", "profile"]]
     ];
     const grouped = new Set(groups.flatMap(group => group[2]));
     const ordered = groups.flatMap(([key, fallback, ids]) => {
@@ -25,10 +25,10 @@ YTFP.pipMenu = (() => {
         const heading = doc.createElement("h3"); heading.className = "ytfp-menu-group";
         heading.textContent = tool.heading; panel.append(heading); continue;
       }
-      const [id, key, fallback, control, pinnable = true] = tool;
+      const [id, key, fallback, control, pinnable = true, isVisible = null] = tool;
       if (!control) continue;
       const row = doc.createElement("div"); row.className = "ytfp-tool-row";
-      if (["ab", "loop", "autoplay", "copy", "night", "sleep", "history", "position"].includes(id)) row.classList.add("ytfp-tool-row--compact");
+      if (["ab", "loop", "autoplay", "copy", "night", "sleep", "history", "position", "playlists"].includes(id)) row.classList.add("ytfp-tool-row--compact");
       const title = doc.createElement("span"); title.className = "ytfp-tool-title";
       title.textContent = chrome.i18n.getMessage(key) || fallback;
       const slot = doc.createElement("div"); slot.className = "ytfp-tool-slot";
@@ -43,7 +43,7 @@ YTFP.pipMenu = (() => {
         catch { pin.checked = !pin.checked; }
       };
       slot.append(control); row.append(title, pin, slot); panel.append(row);
-      rows.push({ id, control, slot, pin, pinnable });
+      rows.push({ id, rowEl: row, control, slot, pin, pinnable, isVisible });
     }
     const close = doc.createElement("button"); close.className = "ytfp-btn";
     close.textContent = chrome.i18n.getMessage("menuDone") || "Done";
@@ -58,14 +58,17 @@ YTFP.pipMenu = (() => {
     element.addEventListener("toggle", () => { panel.hidden = !element.open; });
     function apply(settings) {
       for (const row of rows) {
-        const pinned = row.pinnable && settings[pinKey].includes(row.id);
+        const visible = typeof row.isVisible === "function" ? Boolean(row.isVisible(settings)) : true;
+        row.rowEl.hidden = !visible;
+        row.control.hidden = !visible;
+        const pinned = visible && row.pinnable && settings[pinKey].includes(row.id);
         row.pin.checked = pinned;
         const parent = pinned ? pins : row.slot;
         if (row.control.parentElement !== parent) {
           parent.append(row.control);
           row.control.dispatchEvent(new doc.defaultView.Event("ytfp-tool-moved"));
         }
-        row.slot.hidden = pinned;
+        row.slot.hidden = pinned || !visible;
       }
       pins.hidden = pins.childElementCount === 0;
     }

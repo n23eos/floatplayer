@@ -7,10 +7,19 @@ YTFP.thumbnailLaunch = (() => {
   const ADS = "ytd-ad-slot-renderer, ytd-display-ad-renderer, ytd-in-feed-ad-layout-renderer, ytd-promoted-sparkles-web-renderer, ytd-promoted-video-renderer, ad-badge-view-model, .badge-style-type-ad";
   const PREVIEW = "ytd-video-preview";
   const CLASS = "ytfp-thumbnail-launch";
+  const PLAYLIST_CLASS = "ytfp-thumbnail-playlist";
   const entries = new Map();
   let observer = null, timer = null, errorTimer = null, initialized = false;
   const message = (key, fallback) => chrome.i18n.getMessage(key) || fallback;
   const isHome = () => location.pathname === "/";
+  const playlistsOn = () => Boolean(YTFP.settings?.get?.().playlistsEnabled && YTFP.playlists?.quickAdd);
+
+  function cardTitle(card, thumbnail, id) {
+    const titleEl = card?.querySelector("#video-title, h3, [class*='title'] span") ||
+      thumbnail?.querySelector("a[title]");
+    const text = (titleEl?.textContent || titleEl?.getAttribute?.("title") || "").trim();
+    return text || id;
+  }
 
   function videoId(card, thumbnail) {
     if (!card || card.querySelector(ADS) || card.closest(ADS)) return null;
@@ -42,14 +51,20 @@ YTFP.thumbnailLaunch = (() => {
         border-radius:7px;background:rgba(15,15,15,.86);color:#fff;cursor:pointer;
         display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;
         transition:opacity .12s,background .12s; }
+      .${PLAYLIST_CLASS} { position:absolute;right:calc(var(--ytfp-badge-space,64px) + 34px);bottom:6px;z-index:50;
+        width:30px;height:30px;box-sizing:border-box;margin:0;padding:0;border:1px solid #ffffff38;
+        border-radius:7px;background:rgba(15,15,15,.86);color:#fff;cursor:pointer;font:600 15px/1 system-ui;
+        display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;
+        transition:opacity .12s,background .12s; }
       .${CLASS} svg { width:20px;height:20px;fill:currentColor;pointer-events:none; }
-      .ytfp-thumbnail-host:hover > .${CLASS}, .ytfp-thumbnail-host:focus-within > .${CLASS} {
+      .ytfp-thumbnail-host:hover > .${CLASS}, .ytfp-thumbnail-host:focus-within > .${CLASS},
+      .ytfp-thumbnail-host:hover > .${PLAYLIST_CLASS}, .ytfp-thumbnail-host:focus-within > .${PLAYLIST_CLASS} {
         opacity:1;pointer-events:auto;
       }
-      .ytfp-thumbnail-preview > .${CLASS} { opacity:1;pointer-events:auto;z-index:100; }
-      .${CLASS}:hover { background:#292929; }
-      .${CLASS}:focus-visible { outline:2px solid #8ab4f8;outline-offset:2px;opacity:1;pointer-events:auto; }
-      @media (hover:none) { .${CLASS} { opacity:1;pointer-events:auto; } }
+      .ytfp-thumbnail-preview > .${CLASS}, .ytfp-thumbnail-preview > .${PLAYLIST_CLASS} { opacity:1;pointer-events:auto;z-index:100; }
+      .${CLASS}:hover, .${PLAYLIST_CLASS}:hover { background:#292929; }
+      .${CLASS}:focus-visible, .${PLAYLIST_CLASS}:focus-visible { outline:2px solid #8ab4f8;outline-offset:2px;opacity:1;pointer-events:auto; }
+      @media (hover:none) { .${CLASS}, .${PLAYLIST_CLASS} { opacity:1;pointer-events:auto; } }
       #ytfp-thumbnail-error { position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:2147483647;
         max-width:min(460px,calc(100vw - 40px));box-sizing:border-box;padding:14px 18px;border:1px solid #555;
         border-radius:10px;background:#202124;color:#fff;font:14px/1.5 system-ui;box-shadow:0 4px 20px #0005; }
@@ -73,8 +88,50 @@ YTFP.thumbnailLaunch = (() => {
   function remove(thumbnail, entry) {
     entry.resize?.disconnect();
     entry.button.remove();
+    entry.playlistButton?.remove();
     entry.host.classList.remove("ytfp-thumbnail-host", "ytfp-thumbnail-preview");
     entries.delete(thumbnail);
+  }
+
+  function createPlaylistButton(card, thumbnail) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = PLAYLIST_CLASS;
+    button.textContent = "+";
+    button.title = message("playlistAddVideo", "Add to playlist");
+    button.setAttribute("aria-label", button.title);
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "keydown", "keyup", "dblclick"]) {
+      button.addEventListener(type, event => event.stopPropagation());
+    }
+    button.addEventListener("click", async event => {
+      event.preventDefault(); event.stopPropagation();
+      const id = isHome() && videoId(card, thumbnail);
+      if (!id || button.disabled) return;
+      button.disabled = true;
+      try {
+        const res = await YTFP.playlists.quickAdd({ videoId: id, title: cardTitle(card, thumbnail, id) });
+        button.textContent = res ? "✓" : "!";
+        setTimeout(() => {
+          if (button.isConnected) button.textContent = "+";
+        }, 1200);
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    });
+    return button;
+  }
+
+  function syncPlaylistButton(thumbnail, entry) {
+    if (playlistsOn()) {
+      if (!entry.playlistButton || !entry.host.contains(entry.playlistButton)) {
+        entry.playlistButton?.remove();
+        entry.playlistButton = createPlaylistButton(entry.card, thumbnail);
+        entry.host.append(entry.playlistButton);
+      }
+    } else if (entry.playlistButton) {
+      entry.playlistButton.remove();
+      entry.playlistButton = null;
+    }
   }
 
   function add(card, thumbnail) {
@@ -107,23 +164,34 @@ YTFP.thumbnailLaunch = (() => {
     if (preview) host.classList.add("ytfp-thumbnail-preview");
     host.classList.add("ytfp-thumbnail-host");
     host.append(button);
-    const entry = { button, card, host, resize: null, badge: undefined };
+    const entry = { button, playlistButton: null, card, host, resize: null, badge: undefined };
     entries.set(thumbnail, entry);
+    syncPlaylistButton(thumbnail, entry);
     return entry;
   }
 
   function place(thumbnail, entry) {
+    syncPlaylistButton(thumbnail, entry);
     const badge = thumbnail.querySelector("ytd-thumbnail-overlay-time-status-renderer, yt-thumbnail-badge-view-model, .yt-badge-shape");
     const update = () => {
       const width = badge?.getBoundingClientRect().width || 0;
       const offset = Math.max(64, Math.ceil(width) + 16);
       entry.button.style.setProperty("--ytfp-badge-space", `${offset}px`);
+      entry.playlistButton?.style.setProperty("--ytfp-badge-space", `${offset}px`);
       if (entry.host !== thumbnail && !thumbnail.matches(PREVIEW)) {
         const rect = thumbnail.getBoundingClientRect(), host = entry.host.getBoundingClientRect();
+        const topPx = `${Math.max(0, rect.bottom - host.top + entry.host.scrollTop - entry.host.clientTop - 36)}px`;
+        const leftVal = Math.max(0, rect.right - host.left + entry.host.scrollLeft - entry.host.clientLeft - offset - 30);
         entry.button.style.bottom = "auto";
         entry.button.style.right = "auto";
-        entry.button.style.top = `${Math.max(0, rect.bottom - host.top + entry.host.scrollTop - entry.host.clientTop - 36)}px`;
-        entry.button.style.left = `${Math.max(0, rect.right - host.left + entry.host.scrollLeft - entry.host.clientLeft - offset - 30)}px`;
+        entry.button.style.top = topPx;
+        entry.button.style.left = `${leftVal}px`;
+        if (entry.playlistButton) {
+          entry.playlistButton.style.bottom = "auto";
+          entry.playlistButton.style.right = "auto";
+          entry.playlistButton.style.top = topPx;
+          entry.playlistButton.style.left = `${Math.max(0, leftVal - 34)}px`;
+        }
       }
     };
     if (entry.badge !== badge) {
@@ -166,7 +234,7 @@ YTFP.thumbnailLaunch = (() => {
     // Ignore our own button insertion/removal and status messages.
     const relevant = records.some(record => record.type === "attributes" ||
       [...record.addedNodes, ...record.removedNodes].some(node => node.nodeType === 1 &&
-        !node.matches?.(`.${CLASS}, #ytfp-thumbnail-error`)));
+        !node.matches?.(`.${CLASS}, .${PLAYLIST_CLASS}, #ytfp-thumbnail-error`)));
     if (relevant && timer === null) timer = setTimeout(scan, 100);
   }
 
@@ -186,11 +254,13 @@ YTFP.thumbnailLaunch = (() => {
     if (initialized) return;
     initialized = true;
     document.addEventListener("yt-navigate-finish", sync);
+    YTFP.settings?.onChange?.(sync);
     sync();
   }
 
   function destroy() {
     document.removeEventListener("yt-navigate-finish", sync);
+    YTFP.settings?.offChange?.(sync);
     observer?.disconnect(); observer = null;
     clearTimeout(timer); timer = null; clearTimeout(errorTimer);
     for (const [thumbnail, entry] of entries) remove(thumbnail, entry);

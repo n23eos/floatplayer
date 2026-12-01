@@ -37,6 +37,7 @@ const elements = {
   loadStateText: document.getElementById("loadStateText"),
   retryLoad: document.getElementById("retryLoad"),
   shortsHistory: document.getElementById("shortsHistory"),
+  playlistsEnabled: document.getElementById("playlistsEnabled"),
   autoFit: document.getElementById("autoFit"),
   sleepFade: document.getElementById("sleepFade"),
   autoPip: document.getElementById("autoPip"),
@@ -136,6 +137,7 @@ async function loadIntoForm() {
   if (elements.sleepFade) elements.sleepFade.checked = Boolean(settings.sleepFade);
   elements.autoPip.checked = Boolean(settings.autoPip);
   if (elements.shortsHistory) elements.shortsHistory.checked = settings.shortsHistory !== false;
+  if (elements.playlistsEnabled) elements.playlistsEnabled.checked = Boolean(settings.playlistsEnabled);
   setSelectValue(elements.windowMode, settings.windowMode, DEFAULT_SETTINGS.windowMode);
   elements.sponsorSkip.checked = Boolean(settings.sponsorSkip);
   elements.sponsorAutoSkip.checked = Boolean(settings.sponsorAutoSkip);
@@ -231,6 +233,7 @@ async function save() {
       ...(elements.sleepFade ? { sleepFade: elements.sleepFade.checked } : {}),
       autoPip: elements.autoPip.checked,
       ...(elements.shortsHistory ? {shortsHistory:elements.shortsHistory.checked} : {}),
+      ...(elements.playlistsEnabled ? {playlistsEnabled:elements.playlistsEnabled.checked} : {}),
       windowMode: elements.windowMode.value,
       sponsorSkip: elements.sponsorSkip.checked,
       sponsorAutoSkip: elements.sponsorAutoSkip.checked,
@@ -269,7 +272,7 @@ if (elements.panelScale) {
   elements.panelScale.addEventListener("input", refreshPanelScaleLabel);
 }
 
-for (const key of ["shortsHistory", "autoFit", "sleepFade", "autoPip", "windowMode", "sponsorSkip", "sponsorAutoSkip", "shortsAutoNext", "compactMode", "panelScale", "pagePanel", "speedStep", "volumeBoostMax", "chatPanelOpacity"]) {
+for (const key of ["shortsHistory", "playlistsEnabled", "autoFit", "sleepFade", "autoPip", "windowMode", "sponsorSkip", "sponsorAutoSkip", "shortsAutoNext", "compactMode", "panelScale", "pagePanel", "speedStep", "volumeBoostMax", "chatPanelOpacity"]) {
   // Защита от рассинхрона HTML и этого списка: пропускаем отсутствующие.
   if (elements[key]) {
     elements[key].addEventListener("change", save);

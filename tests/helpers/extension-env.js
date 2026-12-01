@@ -10,6 +10,7 @@ const require = createRequire(import.meta.url);
 export const CONTENT_SCRIPTS = [
   "shared/settings-schema.js",
   "shared/local-records.js",
+  "shared/playlists-store.js",
   "content/constants.js",
   "content/utils.js",
   "content/ui.js",
@@ -20,6 +21,7 @@ export const CONTENT_SCRIPTS = [
   "content/pip-tooltip.js",
   "content/navigation.js",
   "content/watch-queue.js",
+  "content/playlists.js",
   "content/sleep-timer.js",
   "content/pip-sleep.js",
   "content/window-size.js",
@@ -34,6 +36,7 @@ export const CONTENT_SCRIPTS = [
   "content/shorts-panel.js",
   "content/playback-hotkeys.js",
   "content/pip-history.js",
+  "content/pip-playlists.js",
   "content/pip-controls.js",
   "content/pip-progress.js",
   "content/pip-related.js",

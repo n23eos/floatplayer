@@ -59,7 +59,7 @@ YTFP.pipExtras = (() => {
       if (
         event.target &&
         event.target.closest &&
-        event.target.closest(".ytfp-chat-panel, .ytfp-related-panel, .ytfp-more-panel, .ytfp-pinned-tools, .ytfp-disclosure, .ytfp-shorts-side, .ytfp-short-timeline, input, select")
+        event.target.closest(".ytfp-chat-panel, .ytfp-related-panel, .ytfp-more-panel, .ytfp-pinned-tools, .ytfp-disclosure, .ytfp-chapters-list, [data-ytfp-tool-popover], .ytfp-shorts-side, .ytfp-short-timeline, input, select")
       ) {
         return;
       }

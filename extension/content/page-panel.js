@@ -21,10 +21,14 @@ YTFP.pagePanel = (() => {
       try { await position.reset(); status.textContent = ''; } catch { status.textContent = t('optSaveError','Could not save'); }
     });
     const profile = YTFP.channelProfiles.build(document);
+    const playlistsControl = YTFP.pipPlaylists?.buildPageControl
+      ? YTFP.pipPlaylists.buildPageControl(document)
+      : null;
     const menu = YTFP.pipMenu.build(document,[
       ['playback','playTooltip','Playback',playback], ['night','nightTooltip','Night mode',night],
       ['position','resetPanelPosition','Reset position',reset],
-      ['profile','profileSave','Remember for this channel',profile.element]
+      ['profile','profileSave','Remember for this channel',profile.element],
+      ...(playlistsControl ? [['playlists','playlistsTitle','Playlists',playlistsControl.element,true,s => Boolean(s.playlistsEnabled)]] : [])
     ],{host:panel,pinKey:'pagePinnedTools'});
     const modeButtons = [];
     function paintMode(mode) {
@@ -97,7 +101,7 @@ YTFP.pagePanel = (() => {
     }
     const sync = () => { const settings = YTFP.settings.get(); syncPlayback(); panel.style.fontSize = `${13 * settings.panelScale / 135}px`; volume.sync(); speed.sync(); };
     sync();
-    return { panel, root, sync, cleanup() { boundVideo?.removeEventListener('play',syncPlayback); boundVideo?.removeEventListener('pause',syncPlayback); boundVideo?.removeEventListener('ended',syncPlayback); boundVideo=null; YTFP.settings.offChange(syncMode); cleanupVisibility(); menu.cleanup(); volume.cleanup(); speed.cleanup(); position.cleanup(); panel.remove(); } };
+    return { panel, root, sync, cleanup() { boundVideo?.removeEventListener('play',syncPlayback); boundVideo?.removeEventListener('pause',syncPlayback); boundVideo?.removeEventListener('ended',syncPlayback); boundVideo=null; YTFP.settings.offChange(syncMode); cleanupVisibility(); playlistsControl?.cleanup(); menu.cleanup(); volume.cleanup(); speed.cleanup(); position.cleanup(); panel.remove(); } };
   }
   function ensurePanel() {
     const settings = YTFP.settings.get();

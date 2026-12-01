@@ -177,10 +177,32 @@
   </p>
 
   <section class="card">
+    <h2 class="card-title" data-i18n="playlistsTitle">Playlists</h2>
+    <label class="row">
+      <span class="row-text">
+        <span class="row-label" data-i18n="optPlaylistsLabel">Personal playlists</span>
+        <small class="row-hint" data-i18n="optPlaylistsHint">Build and play your own YouTube playlists right in the mini-player, page panel, and home page. Stored locally on this device; off by default.</small>
+      </span>
+      <input type="checkbox" class="toggle" id="playlistsEnabled">
+    </label>
+    <div class="row row--actions" data-requires="playlistsEnabled">
+      <span class="row-text">
+        <span class="row-label" id="playlistsSummary" data-i18n="playlistsEmptySummary">No saved playlists</span>
+      </span>
+      <span class="action-buttons">
+        <button class="action-btn" id="exportPlaylists" type="button" data-i18n="playlistsExport">Export JSON</button>
+        <button class="action-btn" id="importPlaylists" type="button" data-i18n="playlistsImport">Import JSON</button>
+        <button class="action-btn" id="clearPlaylists" type="button" data-i18n="playlistsClear">Clear playlists</button>
+        <input type="file" id="importPlaylistsFile" accept="application/json,.json" hidden>
+      </span>
+    </div>
+  </section>
+
+  <section class="card">
     <h2 class="card-title" data-i18n="shortsPreferences">Shorts</h2>
     <label class="row"><span data-i18n="historyEnabled">Keep the last 100 Shorts on this device</span><input id="shortsHistory" type="checkbox" class="toggle"></label>
     <p class="row-hint" data-i18n="historyPrivacy">History stays on this device. Disabling pauses recording; clear removes saved entries.</p>
-    <button id="clearShortsHistory" type="button" data-i18n="historyClear">Clear Shorts history</button>
+    <button class="action-btn" id="clearShortsHistory" type="button" data-i18n="historyClear">Clear Shorts history</button>
   </section>
   <section class="card">
     <h2 class="card-title" data-i18n="channelProfiles">Channel profiles</h2>
@@ -216,6 +238,7 @@
 
   <script src="../shared/settings-schema.js"></script>
   <script src="../shared/local-records.js"></script>
+  <script src="../shared/playlists-store.js"></script>
   <script src="options.js"></script>
   <script src="local-data.js"></script>
 </body>

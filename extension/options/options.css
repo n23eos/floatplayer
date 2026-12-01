@@ -459,6 +459,16 @@ fieldset.row {
 .pawplay-promo:hover { border-color: #477b58; }
 .pawplay-promo:hover .pawplay-promo__cta { background: #183f2c; }
 .pawplay-promo:focus-visible { outline: 3px solid #237549; outline-offset: 4px; }
+.row--actions { flex-wrap: wrap; }
+.action-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.action-btn {
+  border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 11px;
+  background: var(--control-bg); color: var(--text); font: inherit; font-size: 13px;
+  cursor: pointer; transition: border-color var(--anim), background var(--anim);
+}
+.action-btn:hover:not(:disabled) { border-color: var(--track); background: var(--chip-bg); }
+.action-btn:disabled { opacity: 0.45; cursor: default; }
+.action-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 420px) {
   .pawplay-promo { grid-template-columns: 48px minmax(0, 1fr); gap: 14px; padding: 18px; }
   .pawplay-promo__icon { width: 48px; height: 48px; }

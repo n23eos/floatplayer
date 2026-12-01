@@ -45,6 +45,7 @@ YTFP.DEFAULT_SETTINGS = {
   chatPanelOpacity: 50,
   shortsAutoNext: true,     // шортсы: автопереход к следующему по окончании
   autoplayNext: true,       // видео: автопереход к следующему по окончании
+  playlistsEnabled: false,  // личные плейлисты: по умолчанию выключены
   // "document" — окно с панелью настроек (Chrome рисует рамку с origin),
   // "native"   — чистое видео без рамки (нативный PiP, без панели).
   windowMode: "document"
@@ -135,7 +136,7 @@ YTFP.settingsSchema = (() => {
       : normalizePanelScale(storedScale);
   }
 
-  const TOOL_IDS = ["ab", "loop", "autoplay", "copy", "night", "sleep", "comments", "captions", "size", "profile"];
+  const TOOL_IDS = ["ab", "loop", "autoplay", "copy", "night", "sleep", "comments", "captions", "size", "profile", "playlists"];
   function normalizeSettings(stored = {}) {
     const result = { ...YTFP.DEFAULT_SETTINGS };
     for (const [key, fallback] of Object.entries(result)) {
@@ -152,7 +153,7 @@ YTFP.settingsSchema = (() => {
     result.panelScale = resolvePanelScale(stored.panelScale, stored[LEGACY_PANEL_SIZE_KEY]);
     result.chatPanelOpacity = normalizeChatOpacity(stored.chatPanelOpacity);
     if (Array.isArray(stored.pinnedTools)) result.pinnedTools = [...new Set(stored.pinnedTools.filter(id => TOOL_IDS.includes(id)))];
-    for (const [key, ids] of Object.entries({ pagePinnedTools:["playback","night","clean","position","profile"], shortsPinnedTools:["side","profile","sleep","captions","size","copy","night"] })) {
+    for (const [key, ids] of Object.entries({ pagePinnedTools:["playback","night","clean","position","profile","playlists"], shortsPinnedTools:["side","profile","sleep","captions","size","copy","night"] })) {
       if (Array.isArray(stored[key])) result[key] = [...new Set(stored[key].filter(id => ids.includes(id)))];
     }
     if (Array.isArray(stored.sponsorCategories)) result.sponsorCategories = [...new Set(stored.sponsorCategories.filter(id =>

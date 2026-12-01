@@ -808,5 +808,119 @@
   },
   "pawplayPromoAction": {
     "message": "Explore PawPlay"
+  },
+  "muteTooltip": {
+    "message": "Mute"
+  },
+  "unmuteTooltip": {
+    "message": "Unmute"
+  },
+  "queueClear": {
+    "message": "Clear"
+  },
+  "playlistsTitle": {
+    "message": "Playlists"
+  },
+  "optPlaylistsLabel": {
+    "message": "Personal playlists"
+  },
+  "optPlaylistsHint": {
+    "message": "Build and play your own YouTube playlists right in the mini-player, page panel, and home page. Stored locally on this device; off by default."
+  },
+  "playlistsEmptySummary": {
+    "message": "No saved playlists"
+  },
+  "playlistsVideosCount": {
+    "message": "Videos"
+  },
+  "playlistsExport": {
+    "message": "Export JSON"
+  },
+  "playlistsImport": {
+    "message": "Import JSON"
+  },
+  "playlistsClear": {
+    "message": "Clear playlists"
+  },
+  "playlistsExported": {
+    "message": "Playlists exported"
+  },
+  "playlistsImported": {
+    "message": "Imported playlists"
+  },
+  "playlistsImportEmpty": {
+    "message": "No valid playlists found in file"
+  },
+  "playlistsImportError": {
+    "message": "Could not import file. Check JSON format."
+  },
+  "playlistsCleared": {
+    "message": "Playlists cleared"
+  },
+  "playlistDefaultName": {
+    "message": "My playlist"
+  },
+  "playlistAddVideo": {
+    "message": "Add to playlist"
+  },
+  "playlistRemoveVideo": {
+    "message": "Remove from playlist"
+  },
+  "playlistAddCurrent": {
+    "message": "+ Current video"
+  },
+  "playlistInCurrent": {
+    "message": "✓ In playlist"
+  },
+  "playlistAdded": {
+    "message": "Added to playlist"
+  },
+  "playlistSelect": {
+    "message": "Select playlist"
+  },
+  "playlistCreate": {
+    "message": "New playlist"
+  },
+  "playlistRename": {
+    "message": "Rename playlist"
+  },
+  "playlistDelete": {
+    "message": "Delete playlist"
+  },
+  "playlistDeleteConfirm": {
+    "message": "Delete playlist?"
+  },
+  "playlistNamePlaceholder": {
+    "message": "Playlist name"
+  },
+  "playlistSave": {
+    "message": "Save"
+  },
+  "playlistCancel": {
+    "message": "Cancel"
+  },
+  "playlistPlay": {
+    "message": "Play"
+  },
+  "playlistStop": {
+    "message": "Stop"
+  },
+  "playlistShuffle": {
+    "message": "Shuffle"
+  },
+  "playlistRepeat": {
+    "message": "Repeat playlist"
+  },
+  "playlistEmptyList": {
+    "message": "No playlists yet"
+  },
+  "playlistCreateHint": {
+    "message": "Create a playlist or add the current video."
+  },
+  "playlistEmptyItems": {
+    "message": "This playlist is empty. Add videos from here or recommendations."
+  },
+  "playlistNavError": {
+    "message": "Could not open video. Retry."
   }
 }

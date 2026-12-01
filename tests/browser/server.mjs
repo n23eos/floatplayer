@@ -26,7 +26,7 @@ http.createServer(async (req, res) => {
     if (!file.startsWith(root + path.sep) || /(?:\.git|node_modules|\.env)/.test(route)) { res.writeHead(403); res.end(); return; }
     let content = await readFile(file);
     if ((route.endsWith('/options.html') || route.endsWith('/popup.html') || route.endsWith('/welcome.html'))) content = content.toString().replace('<head>', '<head><script src="/tests/browser/chrome-stub.js"></script>');
-    if (route.endsWith('/welcome.html') || route.endsWith('/popup.html')) {
+    if (route.endsWith('/welcome.html') || route.endsWith('/popup.html') || route.endsWith('/options.html')) {
       const messages = await readFile(path.join(root, 'extension/_locales/ru/messages.json'), 'utf8');
       content = content.toString().replace('<head>', '<head><script>window.testManifest=' + JSON.stringify(manifest) + ';window.testMessages=' + messages.replaceAll('<', '\\u003c') + '</script>');
     }
