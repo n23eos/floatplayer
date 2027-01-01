@@ -922,5 +922,8 @@
   },
   "playlistNavError": {
     "message": "Could not open video. Retry."
+  },
+  "popupStateClosing": {
+    "message": "Returning the video…"
   }
 }

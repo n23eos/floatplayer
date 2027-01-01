@@ -4,7 +4,7 @@ YTFP.pipCaptions = (() => {
   function build(doc) {
     const t = (key, fallback) => chrome.i18n.getMessage(key) || fallback;
     const root = doc.createElement("div"); root.className = "ytfp-caption-controls";
-    const toggle = doc.createElement("button"); toggle.className = "ytfp-btn"; toggle.textContent = "CC";
+    const toggle = doc.createElement("button"); toggle.type = "button"; toggle.className = "ytfp-btn"; toggle.textContent = "CC";
     toggle.setAttribute("aria-label", t("captionsToggle", "Toggle captions"));
     const language = doc.createElement("select"); language.className = "ytfp-select";
     language.setAttribute("aria-label", t("captionsLanguage", "Caption language"));
@@ -16,7 +16,7 @@ YTFP.pipCaptions = (() => {
     background.append(check, t("captionsBackground", "Background"));
     const status = doc.createElement("span"); status.setAttribute("role", "status");
     root.append(toggle, language, size, background, status);
-    let requestId = "", timeout = null, refreshTimer = null, disposed = false;
+    let requestId = "", timeout = null, refreshTimer = null, disposed = false, lastTracksSig = "";
     function request(action = "read") {
       if (disposed) return;
       clearTimeout(timeout); requestId = crypto.randomUUID();
@@ -32,10 +32,14 @@ YTFP.pipCaptions = (() => {
       toggle.setAttribute("aria-pressed", String(Boolean(result.enabled)));
       toggle.classList.toggle("ytfp-btn--active", Boolean(result.enabled));
       status.textContent = result.available ? "" : t("captionsUnavailable", "Captions unavailable for this video");
-      language.replaceChildren();
-      for (const track of result.tracks.slice(0,100)) {
-        if (typeof track.code !== "string" || typeof track.name !== "string") continue;
-        const option = doc.createElement("option"); option.value = track.code; option.textContent = track.name; language.append(option);
+      const validTracks = result.tracks.slice(0, 100).filter(track => typeof track.code === "string" && typeof track.name === "string");
+      const tracksSig = JSON.stringify(validTracks);
+      if (tracksSig !== lastTracksSig) {
+        lastTracksSig = tracksSig;
+        language.replaceChildren();
+        for (const track of validTracks) {
+          const option = doc.createElement("option"); option.value = track.code; option.textContent = track.name; language.append(option);
+        }
       }
       language.value = result.selected || ""; language.disabled = !language.options.length;
       language.hidden = !language.options.length;
@@ -61,6 +65,7 @@ YTFP.pipCaptions = (() => {
     return { element: root, cleanup() {
       disposed = true; clearTimeout(timeout); clearTimeout(refreshTimer); style.remove();
       window.removeEventListener("message", receive); document.removeEventListener("yt-navigate-finish", onNavigate);
+      root.removeEventListener("pointerenter", onNavigate);
       YTFP.settings.offChange(apply);
     } };
   }

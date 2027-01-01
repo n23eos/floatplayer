@@ -38,6 +38,7 @@ var YTFP = globalThis.YTFP || (globalThis.YTFP = {});
     const tooltip = `FloatPlayer — ${action} (${shortcut})`;
 
     const button = document.createElement("button");
+    button.type = "button";
     button.className = `ytp-button ${BUTTON_CLASS}`;
     button.title = tooltip;
     button.setAttribute("aria-label", tooltip);
@@ -190,11 +191,21 @@ var YTFP = globalThis.YTFP || (globalThis.YTFP = {});
    * убираем кнопки из неактивных и ставим в активную (страж-интервал).
    */
   function ensureShortsButton() {
-    // Новый UI шортсов: одна колонка действий reel-action-bar-view-model,
-    // лайк — её первый элемент. Старый UI: #actions активного шортса.
-    const activeActions =
-      document.querySelector("reel-action-bar-view-model") ||
-      document.querySelector("ytd-reel-video-renderer[is-active] #actions");
+    // Новый UI шортсов: сначала ищем панель именно активного шортса (и не в [hidden]).
+    let activeActions = null;
+    for (const selector of [
+      "ytd-reel-video-renderer[is-active] reel-action-bar-view-model",
+      "ytd-reel-video-renderer[is-active] #actions",
+      "reel-action-bar-view-model"
+    ]) {
+      for (const el of document.querySelectorAll(selector)) {
+        if (!el.closest("[hidden]")) {
+          activeActions = el;
+          break;
+        }
+      }
+      if (activeActions) break;
+    }
 
     // Убираем кнопки, оставшиеся в неактивных шортсах.
     for (const stale of document.querySelectorAll(`.${BUTTON_CLASS}--shorts`)) {
@@ -277,21 +288,6 @@ var YTFP = globalThis.YTFP || (globalThis.YTFP = {});
   }
 
   const GUARD_INTERVAL_MS = 2000;
-  // В фоновой вкладке без открытого окна PiP сторожить нечего: DOM-запросы
-  // каждые 2 секунды в каждой вкладке YouTube — лишняя работа. При открытом
-  // окне тик оставляем (плеер могло утащить обратно, пока вкладка скрыта).
-  setInterval(() => {
-    if (document.visibilityState === "hidden" && !YTFP.pip.isOpen()) {
-      return;
-    }
-    ensurePageUi();
-  }, GUARD_INTERVAL_MS);
-  // Вернулись во вкладку — догоняем пропущенные в фоне тики сразу.
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-      ensurePageUi();
-    }
-  });
 
   function onNavigateFinish() {
     ensureButtonWithRetries();
@@ -358,8 +354,22 @@ var YTFP = globalThis.YTFP || (globalThis.YTFP = {});
     syncAutoPip();
     YTFP.thumbnailLaunch.init();
     YTFP.shortsRuntime.init();
+    YTFP.sponsorBlock?.init?.();
     YTFP.settings.onChange(syncAutoPip);
     YTFP.settings.onChange(ensurePageUi);
+
+    // В фоновой вкладке без открытого окна PiP сторожить нечего.
+    setInterval(() => {
+      if (document.visibilityState === "hidden" && !YTFP.pip.isOpen()) {
+        return;
+      }
+      ensurePageUi();
+    }, GUARD_INTERVAL_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        ensurePageUi();
+      }
+    });
 
     // YouTube — SPA: полная загрузка одна, дальше только yt-navigate-finish.
     document.addEventListener("yt-navigate-finish", onNavigateFinish);

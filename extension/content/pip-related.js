@@ -79,6 +79,7 @@ YTFP.pipRelated = (() => {
     const toggle = pipDocument.createElement("button");
     toggle.type = "button";
     toggle.className = "ytfp-related-toggle";
+    toggle.setAttribute("aria-expanded", "false");
     YTFP.tooltips.attach(toggle, t("relatedTooltip", "Recommendations"));
     toggle.textContent = "‹";
 
@@ -126,13 +127,24 @@ YTFP.pipRelated = (() => {
     queueList.className = "ytfp-related-list";
     queueSection.append(queueTop, queueList);
 
+    const listStatus = pipDocument.createElement("div");
+    listStatus.className = "ytfp-related-status";
+    listStatus.setAttribute("role", "status");
+    listStatus.setAttribute("aria-live", "polite");
+    listStatus.hidden = true;
+
     const list = pipDocument.createElement("div");
     list.className = "ytfp-related-list";
-    relatedPane.append(queueSection, list);
+    relatedPane.append(queueSection, listStatus, list);
+
+    let isOpen = false;
+    let activeTab = "related";
+    let disposed = false;
 
     const playlistsView = YTFP.pipPlaylists
       ? YTFP.pipPlaylists.build(pipDocument, {
-          onNavigateSuccess: () => setOpen(false)
+          onNavigateSuccess: () => setOpen(false),
+          isPanelOpen: () => isOpen
         })
       : null;
     if (playlistsView) {
@@ -141,10 +153,6 @@ YTFP.pipRelated = (() => {
     } else {
       panel.append(tabsBar, relatedPane);
     }
-
-    let isOpen = false;
-    let activeTab = "related";
-    let disposed = false;
 
     function isPlaylistsEnabled() {
       return Boolean(playlistsView && YTFP.settings.get().playlistsEnabled);
@@ -279,6 +287,8 @@ YTFP.pipRelated = (() => {
 
     function renderList() {
       list.replaceChildren();
+      listStatus.hidden = true;
+      listStatus.textContent = "";
       const items = collectRecommendations();
       if (items.length === 0) {
         const empty = pipDocument.createElement("div");
@@ -311,13 +321,16 @@ YTFP.pipRelated = (() => {
         openButton.addEventListener("click", async () => {
           if (openButton.disabled || disposed) return;
           openButton.disabled = true;
+          listStatus.hidden = true;
+          listStatus.textContent = "";
           YTFP.sleepTimer.resume();
           try {
             const opened = await navigateToVideoId(item.videoId);
             if (disposed) return;
             if (opened) setOpen(false);
             else {
-              openButton.title = t("queueError", "Video could not be opened. Retry.");
+              listStatus.textContent = t("queueError", "Queue could not be saved or opened. Retry.");
+              listStatus.hidden = false;
             }
           } finally {
             openButton.disabled = false;
@@ -413,7 +426,7 @@ YTFP.pipRelated = (() => {
     function onKeyDown(event) {
       if (event.key === "Escape" && isOpen) {
         event.preventDefault();
-        event.stopPropagation();
+        event.stopImmediatePropagation();
         setOpen(false);
         toggle.focus({ preventScroll: true });
       }
@@ -428,7 +441,7 @@ YTFP.pipRelated = (() => {
     // Автопереход к следующему видео по окончании текущего.
     // При video.loop = true событие ended не приходит — loop приоритетнее.
     async function onEnded() {
-      if (YTFP.sleepTimer.blocksAdvance()) return;
+      if (YTFP.playerApi.isAdShowing(getVideo()) || YTFP.sleepTimer.blocksAdvance()) return;
       if (!shouldAutoAdvanceOnEnded(YTFP.playerApi.isLive())) {
         return;
       }

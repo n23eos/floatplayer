@@ -25,7 +25,9 @@ document.getElementById("version").textContent = `v${manifest.version}`;
 if (new URLSearchParams(location.search).get("mode") === "update") {
   const heading = chrome.i18n.getMessage("welcomeUpdatedHeading");
   const sub = chrome.i18n.getMessage("welcomeUpdatedSub");
-  document.getElementById("heroTitle").textContent = heading || "FloatPlayer updated";
+  const nextTitle = heading || "FloatPlayer updated";
+  document.getElementById("heroTitle").textContent = nextTitle;
+  document.title = nextTitle;
   document.getElementById("heroSub").textContent =
     sub || "A quick reminder of what it can do.";
 }

@@ -36,7 +36,7 @@ YTFP.pipPlaylists = (() => {
   }
 
   /** Вкладка плейлистов в боковой панели PiP-окна. */
-  function build(pipDocument, { onNavigateSuccess } = {}) {
+  function build(pipDocument, { onNavigateSuccess, isPanelOpen = () => !root.hidden } = {}) {
     const root = pipDocument.createElement("div");
     root.className = "ytfp-playlists-pane";
 
@@ -164,12 +164,23 @@ YTFP.pipPlaylists = (() => {
     let formMode = null; // "create" | "rename" | null
     let disposed = false;
     let renderTicket = 0;
+    let flashTimer = null;
+    let lastTrigger = null;
 
-    function setStatus(message, retryFn = null) {
+    function setStatus(message, retryFn = null, flashMs = 0) {
+      clearTimeout(flashTimer);
+      delete status.dataset.flash;
       status.replaceChildren();
       if (!message && !retryFn) {
         status.hidden = true;
         return;
+      }
+      if (flashMs > 0) {
+        status.dataset.flash = "1";
+        flashTimer = setTimeout(() => {
+          delete status.dataset.flash;
+          if (!disposed) setStatus("");
+        }, flashMs);
       }
       status.hidden = false;
       if (message) {
@@ -191,14 +202,20 @@ YTFP.pipPlaylists = (() => {
       return playlists.find((pl) => pl.id === selectedId) || playlists[0] || null;
     }
 
-    function closeForms() {
+    function closeForms(restoreFocus = false) {
+      const returnTo = restoreFocus ? lastTrigger : null;
+      lastTrigger = null;
       formMode = null;
       form.hidden = true;
       confirmBox.hidden = true;
+      if (returnTo && returnTo.isConnected && !returnTo.disabled) {
+        returnTo.focus({ preventScroll: true });
+      }
     }
 
-    function openForm(mode, initial = "") {
+    function openForm(mode, initial = "", trigger = null) {
       closeForms();
+      lastTrigger = trigger;
       formMode = mode;
       nameInput.value = initial;
       form.hidden = false;
@@ -377,25 +394,26 @@ YTFP.pipPlaylists = (() => {
     });
 
     createBtn.addEventListener("click", () => {
-      openForm("create", "");
+      openForm("create", "", createBtn);
     });
 
     renameBtn.addEventListener("click", () => {
       const pl = currentPlaylist();
-      if (pl) openForm("rename", pl.name);
+      if (pl) openForm("rename", pl.name, renameBtn);
     });
 
     deleteBtn.addEventListener("click", () => {
       const pl = currentPlaylist();
       if (!pl) return;
       closeForms();
+      lastTrigger = deleteBtn;
       confirmLabel.textContent = `${t("playlistDeleteConfirm", "Delete playlist?")} «${pl.name}»`;
       confirmBox.hidden = false;
       confirmNo.focus({ preventScroll: true });
     });
 
-    cancelBtn.addEventListener("click", closeForms);
-    confirmNo.addEventListener("click", closeForms);
+    cancelBtn.addEventListener("click", () => closeForms(true));
+    confirmNo.addEventListener("click", () => closeForms(true));
 
     confirmYes.addEventListener("click", async () => {
       const pl = currentPlaylist();
@@ -403,11 +421,11 @@ YTFP.pipPlaylists = (() => {
       confirmYes.disabled = true;
       try {
         await YTFP.playlistsStore.remove(pl.id);
-        closeForms();
+        closeForms(true);
         selectedId = null;
         await refresh();
       } catch {
-        setStatus(t("optSaveError", "Couldn't save. Try again."));
+        setStatus(t("optSaveError", "Couldn't save. Try again."), null, 3000);
       } finally {
         confirmYes.disabled = false;
       }
@@ -425,10 +443,10 @@ YTFP.pipPlaylists = (() => {
         } else if (formMode === "rename" && selectedId) {
           await YTFP.playlistsStore.rename(selectedId, value);
         }
-        closeForms();
+        closeForms(true);
         await refresh();
       } catch {
-        setStatus(t("optSaveError", "Couldn't save. Try again."));
+        setStatus(t("optSaveError", "Couldn't save. Try again."), null, 3000);
       } finally {
         saveBtn.disabled = false;
       }
@@ -438,15 +456,15 @@ YTFP.pipPlaylists = (() => {
     form.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        event.stopPropagation();
-        closeForms();
+        event.stopImmediatePropagation();
+        closeForms(true);
       }
     });
     confirmBox.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        event.stopPropagation();
-        closeForms();
+        event.stopImmediatePropagation();
+        closeForms(true);
       }
     });
 
@@ -460,13 +478,13 @@ YTFP.pipPlaylists = (() => {
           await YTFP.playlistsStore.removeItem(pl.id, videoId);
         } else {
           const res = await YTFP.playlists.addCurrentVideo(pl ? pl.id : null);
-          if (res?.playlist) selectedId = res.playlist.id;
+          if (!res) throw new Error("Save failed");
+          if (res.playlist) selectedId = res.playlist.id;
         }
         await refresh();
       } catch {
-        setStatus(t("optSaveError", "Couldn't save. Try again."));
-      } finally {
-        if (!disposed) addCurrentBtn.disabled = false;
+        setStatus(t("optSaveError", "Couldn't save. Try again."), null, 3000);
+        renderUi();
       }
     });
 
@@ -487,10 +505,10 @@ YTFP.pipPlaylists = (() => {
     repeatBtn.addEventListener("click", () => YTFP.playlists.toggleRepeat());
 
     const onRuntimeChange = () => {
-      if (!root.hidden) refresh();
+      if (isPanelOpen() && !root.hidden) refresh();
     };
     const onNavigate = () => {
-      if (!root.hidden) renderUi();
+      if (isPanelOpen() && !root.hidden) renderUi();
     };
 
     YTFP.playlists.onChange(onRuntimeChange);
@@ -498,6 +516,7 @@ YTFP.pipPlaylists = (() => {
 
     function cleanup() {
       disposed = true;
+      clearTimeout(flashTimer);
       YTFP.playlists.offChange(onRuntimeChange);
       document.removeEventListener("yt-navigate-finish", onNavigate);
     }
@@ -533,23 +552,30 @@ YTFP.pipPlaylists = (() => {
     ui.content.append(list, createForm, status);
 
     let disposed = false;
+    let renderGen = 0;
 
-    async function render() {
+    async function render(preserveStatus = false) {
       if (disposed) return;
-      list.replaceChildren();
-      status.textContent = "";
+      const ticket = ++renderGen;
+      if (!preserveStatus) status.textContent = "";
       const videoId = YTFP.playerApi.getVideoId();
       try {
         const all = await YTFP.playlistsStore.list();
-        if (disposed) return;
+        if (disposed || ticket !== renderGen) return;
+        list.replaceChildren();
         if (!all.length) {
           const quickBtn = YTFP.surfaceControls.button(
             doc,
             t("playlistAddCurrent", "+ Current video"),
             async () => {
-              const res = await YTFP.playlists.addCurrentVideo();
-              status.textContent = res ? t("playlistAdded", "Added to playlist") : t("optSaveError", "Couldn't save. Try again.");
-              render();
+              quickBtn.disabled = true;
+              try {
+                const res = await YTFP.playlists.addCurrentVideo();
+                status.textContent = res ? t("playlistAdded", "Added to playlist") : t("optSaveError", "Couldn't save. Try again.");
+                render(true);
+              } finally {
+                if (!disposed && quickBtn.isConnected) quickBtn.disabled = false;
+              }
             }
           );
           list.append(quickBtn);
@@ -562,16 +588,20 @@ YTFP.pipPlaylists = (() => {
             `${has ? "✓ " : "+ "}${pl.name} (${pl.items.length})`,
             async () => {
               if (!YTFP.playlistsStore.isValidVideoId(videoId)) return;
+              btn.disabled = true;
               try {
                 if (has) {
                   await YTFP.playlistsStore.removeItem(pl.id, videoId);
                 } else {
-                  await YTFP.playlists.addCurrentVideo(pl.id);
+                  const res = await YTFP.playlists.addCurrentVideo(pl.id);
+                  if (!res) throw new Error("Save failed");
                 }
                 await YTFP.playlistsStore.setSelectedId(pl.id).catch(() => {});
-                render();
+                status.textContent = has ? "" : t("playlistAdded", "Added to playlist");
+                render(true);
               } catch {
                 status.textContent = t("optSaveError", "Couldn't save. Try again.");
+                btn.disabled = false;
               }
             }
           );
@@ -579,7 +609,9 @@ YTFP.pipPlaylists = (() => {
           list.append(btn);
         }
       } catch {
-        status.textContent = t("historyLoadError", "Could not load local data");
+        if (!disposed && ticket === renderGen) {
+          status.textContent = t("historyLoadError", "Could not load local data");
+        }
       }
     }
 
@@ -587,13 +619,17 @@ YTFP.pipPlaylists = (() => {
       event.preventDefault();
       const name = input.value.trim();
       if (!name) return;
+      createSubmit.disabled = true;
       try {
         const created = await YTFP.playlistsStore.create(name);
         input.value = "";
         await YTFP.playlists.addCurrentVideo(created.id);
-        render();
+        status.textContent = t("playlistAdded", "Added to playlist");
+        render(true);
       } catch {
         status.textContent = t("optSaveError", "Couldn't save. Try again.");
+      } finally {
+        createSubmit.disabled = false;
       }
     });
 

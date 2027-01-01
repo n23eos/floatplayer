@@ -5,9 +5,13 @@ var YTFP = globalThis.YTFP || (globalThis.YTFP = {});
 // Один источник на элемент, один AudioContext на страницу.
 YTFP.audioBoost = (() => {
   const graphs = new WeakMap();
-  let context = null, activeVideo = null, requested = null, fade = 1;
+  let context = null, activeVideo = null, requested = null, fade = 1, fadeVideo = null, fadeBase = null;
   const listeners = new Set();
-  const emit = () => { for (const fn of listeners) fn(); };
+  const emit = () => {
+    for (const fn of listeners) {
+      try { fn(); } catch (error) { console.warn("[YTFP] Audio listener failed:", error); }
+    }
+  };
   function graphFor(video) {
     if (graphs.has(video)) return graphs.get(video);
     try {
@@ -24,11 +28,17 @@ YTFP.audioBoost = (() => {
       return null;
     }
   }
+  function currentLevel(video) {
+    return Math.round(video.volume * 100 * (graphs.get(video)?.multiplier || 1));
+  }
   function getBoostPercent(video = YTFP.playerApi.getVideo()) {
     if (!video) return 100;
     if (video.muted) return 0;
-    if (video === activeVideo && fade < 1 && requested !== null) return requested;
-    return Math.round(video.volume * 100 * (graphs.get(video)?.multiplier || 1));
+    if (fade < 1) {
+      if (video === activeVideo && requested !== null) return requested;
+      if (video === fadeVideo && fadeBase !== null) return fadeBase;
+    }
+    return currentLevel(video);
   }
   function apply(video, percent) {
     let graph = graphs.get(video);
@@ -50,6 +60,7 @@ YTFP.audioBoost = (() => {
     if (!apply(video, value)) return false;
     activeVideo = video;
     requested = value;
+    if (video === fadeVideo) fadeBase = value;
     if (value > 0) video.muted = false;
     emit();
     return true;
@@ -62,14 +73,32 @@ YTFP.audioBoost = (() => {
       if (requested !== null) apply(video, requested);
     }
     const max = YTFP.settings.get().volumeBoostMax;
-    if (getBoostPercent(video) > max) setBoostPercent(video, max);
+    const level = (video === activeVideo && requested !== null) ? requested : currentLevel(video);
+    if (level > max) {
+      if (video.muted) {
+        apply(video, max);
+        if (requested !== null) requested = max;
+        emit();
+      } else {
+        setBoostPercent(video, max);
+      }
+    }
   }
   function setFade(value) {
     if (value === fade) return;
     const video = YTFP.playerApi.getVideo();
-    if (fade === 1 && value < 1 && video) requested = Math.round(video.volume * 100 * (graphs.get(video)?.multiplier || 1));
+    if (fade === 1 && value < 1 && video) {
+      fadeVideo = video;
+      fadeBase = (video === activeVideo && requested !== null) ? requested : currentLevel(video);
+    }
     fade = YTFP.utils.clamp(value, 0, 1);
-    if (video && requested !== null) apply(video, requested);
+    const target = video || fadeVideo;
+    const level = (target === activeVideo && requested !== null) ? requested : fadeBase;
+    if (target && level !== null) apply(target, level);
+    if (fade === 1) {
+      fadeVideo = null;
+      fadeBase = null;
+    }
   }
   YTFP.settings.onChange(syncVideo);
   return { setBoostPercent, getBoostPercent, syncVideo, setFade,

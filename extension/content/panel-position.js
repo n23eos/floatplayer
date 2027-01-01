@@ -39,7 +39,7 @@ YTFP.panelPosition = (() => {
       const saved = drag; drag = null; layout(); drag = saved;
     }
     async function up(event) {
-      if (!drag) return;
+      if (!drag || event.pointerId !== drag.id) return;
       if (event.type === 'pointercancel') position = drag.previous;
       drag = null; changed = true; layout();
       try { await chrome.storage.local.set({ pagePanelPosition:position }); handle.title = YTFP.surfaceControls.t('dragPanel','Move panel'); }

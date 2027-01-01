@@ -286,6 +286,9 @@ YTFP.pip = (() => {
     const cssText = await loadPipCss();
     if (pipWindow.closed || !stillCurrent() || !playerEl.isConnected ||
         YTFP.playerApi.getPlayerRoot() !== playerEl) {
+      if (!reservedWindow && !pipWindow.closed) {
+        try { pipWindow.close(); } catch {}
+      }
       return false;
     }
 
@@ -294,6 +297,20 @@ YTFP.pip = (() => {
     const placeholder = document.createElement("div");
     placeholder.hidden = true;
     parent.insertBefore(placeholder, playerEl);
+
+    state = {
+      pipWindow,
+      playerEl,
+      placeholder,
+      isShorts,
+      resizeTimer: null,
+      rateGuardTimer: null,
+      cleanups: []
+    };
+    // Пользователь закрыл окно (крестик или наш close()) — возвращаем плеер.
+    pipWindow.addEventListener("pagehide", restore);
+
+    try {
 
     // Стили PiP-окна.
     const style = pipWindow.document.createElement("style");
@@ -419,9 +436,18 @@ YTFP.pip = (() => {
 
     if (video) {
       video.playbackRate = rateBeforeMove;
+      const onEarlyRateChange = () => {
+        if (video.playbackRate !== 2 && video.playbackRate !== rateBeforeMove) {
+          clearTimeout(state?.rateGuardTimer);
+          video.removeEventListener("ratechange", onEarlyRateChange);
+        }
+      };
+      video.addEventListener("ratechange", onEarlyRateChange);
+      state.cleanups.push(() => video.removeEventListener("ratechange", onEarlyRateChange));
       // YouTube может включить 2x с задержкой — контрольный сброс.
-      setTimeout(() => {
-        if (state && video.playbackRate !== rateBeforeMove) {
+      state.rateGuardTimer = setTimeout(() => {
+        video.removeEventListener("ratechange", onEarlyRateChange);
+        if (state?.pipWindow === pipWindow && video.playbackRate === 2 && rateBeforeMove !== 2) {
           video.playbackRate = rateBeforeMove;
         }
       }, 700);
@@ -619,7 +645,6 @@ YTFP.pip = (() => {
       controls.element.style.bottom = height > 0 ? `max(var(--ytfp-cap-lift), ${height + 24}px)` : '';
     };
     const chapterLayout = typeof pipWindow.ResizeObserver === 'function' ? new pipWindow.ResizeObserver(placeChapterLabel) : null;
-    chapterLayout?.observe(controls.element);
     if (chapterRow) chapterLayout?.observe(chapterRow);
     pipWindow.addEventListener('resize',placeChapterLabel);
     placeChapterLabel();
@@ -627,9 +652,15 @@ YTFP.pip = (() => {
     // Видимость не зависит от оставшегося после клика фокуса кнопки.
     const uiDoc = pipWindow.document, uiBody = uiDoc.body;
     let idleTimer, keyboardNavigation = false;
-    function hideUi() {
+    function hasOpenToolSurface() {
+      return Boolean(uiBody.querySelector(
+        '[data-ytfp-tool-popover]:not([hidden]), .ytfp-more[open], .ytfp-chapters-list:not([hidden]), .ytfp-more-panel:not([hidden])'
+      ));
+    }
+    function hideUi(event) {
       clearTimeout(idleTimer);
       if (uiBody.dataset.compact !== 'true') { uiBody.classList.remove('ytfp-ui-hidden'); return; }
+      if (event?.type === 'blur' && (uiDoc.activeElement?.tagName === 'SELECT' || hasOpenToolSurface())) return;
       if (keyboardNavigation && uiDoc.activeElement !== uiBody && uiBody.contains(uiDoc.activeElement)) return;
       uiDoc.dispatchEvent(new pipWindow.Event('ytfp-dismiss-tool-popovers'));
       uiBody.classList.add('ytfp-ui-hidden');
@@ -640,16 +671,18 @@ YTFP.pip = (() => {
       if (event?.type === 'pointerdown') keyboardNavigation = false;
       uiBody.classList.remove('ytfp-ui-hidden');
       clearTimeout(idleTimer);
-      if (!event?.target?.closest('.ytfp-bottom, .ytfp-progress-wrap, .ytfp-more-panel, .ytfp-chapters-ui, .ytfp-chapters-list, [data-ytfp-tool-popover], .ytfp-related-panel, .ytfp-related-toggle, .ytfp-chat-panel, .ytfp-reactions')) idleTimer = setTimeout(hideUi,2200);
+      if (!event?.target?.closest?.('.ytfp-bottom, .ytfp-progress-wrap, .ytfp-more-panel, .ytfp-chapters-ui, .ytfp-chapters-list, [data-ytfp-tool-popover], .ytfp-related-panel, .ytfp-related-toggle, .ytfp-chat-panel, .ytfp-reactions') && !hasOpenToolSurface()) {
+        idleTimer = setTimeout(hideUi,2200);
+      }
     }
-    function keyUi(event) { if (event.key === 'Tab' || event.target?.closest?.('.ytfp-bottom, .ytfp-chapters-ui, .ytfp-more-panel, [data-ytfp-tool-popover], .ytfp-related-panel, .ytfp-chat-panel')) { keyboardNavigation = true; showUi(event); } }
+    function keyUi(event) { if (event.key === 'Tab' || event.target?.closest?.('.ytfp-bottom, .ytfp-progress-wrap, .ytfp-chapters-ui, .ytfp-chapters-list, .ytfp-more-panel, [data-ytfp-tool-popover], .ytfp-related-panel, .ytfp-chat-panel')) { keyboardNavigation = true; showUi(event); } }
     uiDoc.addEventListener('pointermove',showUi,true);
     uiDoc.addEventListener('pointerdown',showUi,true);
     uiDoc.addEventListener('click',showUi,true);
     uiDoc.addEventListener('keydown',keyUi,true);
     uiDoc.documentElement.addEventListener('pointerleave',hideUi);
     pipWindow.addEventListener('blur',hideUi);
-    const resumeSleep = () => YTFP.sleepTimer.resume();
+    const resumeSleep = (event) => { if (event.isTrusted) YTFP.sleepTimer.resume(); };
     uiDoc.addEventListener("pointerdown", resumeSleep, true);
     uiDoc.addEventListener("keydown", resumeSleep, true);
     const cleanupUi = () => {
@@ -670,10 +703,7 @@ YTFP.pip = (() => {
       onChange: controls.refreshBoost || controls.sync
     });
 
-    state = { cleanupUi, pipWindow, playerEl, placeholder, overlay, controls, progress, related, nav, chat, reactions, wheel, titleObserver, titleTicker, applyTitleSettings, isShorts, resizeTimer: null };
-
-    // Пользователь закрыл окно (крестик или наш close()) — возвращаем плеер.
-    pipWindow.addEventListener("pagehide", restore);
+    Object.assign(state, { cleanupUi, overlay, controls, progress, related, nav, chat, reactions, wheel, titleObserver, titleTicker, applyTitleSettings });
 
     // Запоминаем размер окна (с дебаунсом). Таймер живёт в state,
     // чтобы restore() мог его погасить — иначе отложенный saveSize
@@ -698,19 +728,27 @@ YTFP.pip = (() => {
       const aspect = video.videoWidth / video.videoHeight;
       const frameWidth = pipWindow.outerWidth - pipWindow.innerWidth;
       const frameHeight = pipWindow.outerHeight - pipWindow.innerHeight;
-      const targetInnerHeight = Math.round(pipWindow.innerWidth / aspect);
-      if (Math.abs(targetInnerHeight - pipWindow.innerHeight) <= ASPECT_SNAP_TOLERANCE_PX) {
+      const maxWidth = Math.max(240, (pipWindow.screen?.availWidth || 1920) - 60);
+      const maxHeight = Math.max(180, (pipWindow.screen?.availHeight || 1080) - 100);
+      let targetInnerWidth = Math.min(pipWindow.innerWidth, maxWidth);
+      let targetInnerHeight = Math.round(targetInnerWidth / aspect);
+      if (targetInnerHeight > maxHeight) {
+        targetInnerHeight = maxHeight;
+        targetInnerWidth = Math.min(maxWidth, Math.round(targetInnerHeight * aspect));
+      }
+      if (Math.abs(targetInnerWidth - pipWindow.innerWidth) <= ASPECT_SNAP_TOLERANCE_PX &&
+          Math.abs(targetInnerHeight - pipWindow.innerHeight) <= ASPECT_SNAP_TOLERANCE_PX) {
         lastSnapAttempt = null;
         return;
       }
-      const attempt = `${pipWindow.innerWidth}x${targetInnerHeight}`;
+      const attempt = `${targetInnerWidth}x${targetInnerHeight}`;
       if (attempt === lastSnapAttempt) {
         return; // тот же целевой размер уже не удался — не зацикливаемся
       }
       lastSnapAttempt = attempt;
       try {
         pipWindow.resizeTo(
-          pipWindow.innerWidth + frameWidth,
+          targetInnerWidth + frameWidth,
           targetInnerHeight + frameHeight
         );
       } catch (error) {
@@ -845,6 +883,14 @@ YTFP.pip = (() => {
     // уже подключён к PiP-документу и публикует ARIA-состояние.
     dispatchDocumentPipEvent(DOCUMENT_PIP_READY_EVENT);
     return true;
+    } catch (error) {
+      console.warn("[YTFP] Document PiP setup failed:", error);
+      restore();
+      if (!pipWindow.closed) {
+        try { pipWindow.close(); } catch {}
+      }
+      return false;
+    }
   }
 
   /** Вернуть плеер на страницу (закрывает окно; restore сработает по pagehide). */
@@ -864,33 +910,38 @@ YTFP.pip = (() => {
     if (!state) {
       return;
     }
-    dispatchDocumentPipEvent(DOCUMENT_PIP_CLOSED_EVENT);
     const {
       playerEl, placeholder, overlay, controls, progress, related, nav, chat, reactions,
-      wheel, resizeTimer, videoBinding, shortsVideo, onShortsTime,
-      titleObserver, titleTicker
+      wheel, resizeTimer, rateGuardTimer, videoBinding,
+      titleObserver, titleTicker, cleanups, applyTitleSettings
     } = state;
+    if (progress) {
+      dispatchDocumentPipEvent(DOCUMENT_PIP_CLOSED_EVENT);
+    }
     // Сначала гасим таймеры и слушатели, потом обнуляем state.
-    YTFP.settings.offChange(state.applyTitleSettings);
+    if (applyTitleSettings) {
+      YTFP.settings.offChange(applyTitleSettings);
+    }
     state.cleanupUi?.();
     clearTimeout(resizeTimer);
+    clearTimeout(rateGuardTimer);
     clearInterval(titleTicker);
     if (titleObserver) {
       titleObserver.disconnect();
     }
+    if (Array.isArray(cleanups)) {
+      for (const fn of cleanups) {
+        try { fn(); } catch {}
+      }
+    }
     videoBinding?.cleanup();
-    if (shortsVideo && onShortsTime) {
-      shortsVideo.removeEventListener("timeupdate", onShortsTime);
-    }
-    controls.cleanup();
-    progress.cleanup();
-    related.cleanup();
-    nav.cleanup();
-    wheel.cleanup();
-    if (chat) {
-      chat.cleanup();
-    }
-    reactions.cleanup();
+    controls?.cleanup();
+    progress?.cleanup();
+    related?.cleanup();
+    nav?.cleanup();
+    wheel?.cleanup();
+    chat?.cleanup();
+    reactions?.cleanup();
     // Режим поиска шортсов привязан к окну: окно закрылось — режим погас.
     state = null;
 
@@ -900,7 +951,7 @@ YTFP.pip = (() => {
       playerEl.style.removeProperty(property);
     }
 
-    overlay.remove();
+    overlay?.remove();
 
     if (placeholder.parentElement) {
       placeholder.parentElement.insertBefore(playerEl, placeholder);

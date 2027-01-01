@@ -9,7 +9,7 @@ YTFP.thumbnailLaunch = (() => {
   const CLASS = "ytfp-thumbnail-launch";
   const PLAYLIST_CLASS = "ytfp-thumbnail-playlist";
   const entries = new Map();
-  let observer = null, timer = null, errorTimer = null, initialized = false;
+  let observer = null, timer = null, errorTimer = null, initialized = false, lastPlaylistsOn = null;
   const message = (key, fallback) => chrome.i18n.getMessage(key) || fallback;
   const isHome = () => location.pathname === "/";
   const playlistsOn = () => Boolean(YTFP.settings?.get?.().playlistsEnabled && YTFP.playlists?.quickAdd);
@@ -176,12 +176,23 @@ YTFP.thumbnailLaunch = (() => {
     const update = () => {
       const width = badge?.getBoundingClientRect().width || 0;
       const offset = Math.max(64, Math.ceil(width) + 16);
-      entry.button.style.setProperty("--ytfp-badge-space", `${offset}px`);
-      entry.playlistButton?.style.setProperty("--ytfp-badge-space", `${offset}px`);
-      if (entry.host !== thumbnail && !thumbnail.matches(PREVIEW)) {
+      const isOffsetHost = entry.host !== thumbnail && !thumbnail.matches(PREVIEW);
+      let topPx = "";
+      let leftVal = null;
+      if (isOffsetHost) {
         const rect = thumbnail.getBoundingClientRect(), host = entry.host.getBoundingClientRect();
-        const topPx = `${Math.max(0, rect.bottom - host.top + entry.host.scrollTop - entry.host.clientTop - 36)}px`;
-        const leftVal = Math.max(0, rect.right - host.left + entry.host.scrollLeft - entry.host.clientLeft - offset - 30);
+        topPx = `${Math.max(0, rect.bottom - host.top + entry.host.scrollTop - entry.host.clientTop - 36)}px`;
+        leftVal = Math.max(0, rect.right - host.left + entry.host.scrollLeft - entry.host.clientLeft - offset - 30);
+      }
+      if (entry.lastOffset !== offset) {
+        entry.lastOffset = offset;
+        entry.button.style.setProperty("--ytfp-badge-space", `${offset}px`);
+        entry.playlistButton?.style.setProperty("--ytfp-badge-space", `${offset}px`);
+      }
+      if (isOffsetHost && (entry.lastTop !== topPx || entry.lastLeft !== leftVal || entry.lastPlaylist !== Boolean(entry.playlistButton))) {
+        entry.lastTop = topPx;
+        entry.lastLeft = leftVal;
+        entry.lastPlaylist = Boolean(entry.playlistButton);
         entry.button.style.bottom = "auto";
         entry.button.style.right = "auto";
         entry.button.style.top = topPx;
@@ -247,20 +258,30 @@ YTFP.thumbnailLaunch = (() => {
     }
     installStyle(); scan();
     observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "hidden"] });
+    const homeFeed = document.querySelector('ytd-browse[page-subtype="home"]');
+    const target = homeFeed && document.querySelector(PREVIEW)?.closest('ytd-browse') === homeFeed ? homeFeed : document.body;
+    observer.observe(target, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "hidden"] });
+  }
+
+  function onSettingsChange() {
+    const next = playlistsOn();
+    if (next === lastPlaylistsOn) return;
+    lastPlaylistsOn = next;
+    sync();
   }
 
   function init() {
     if (initialized) return;
     initialized = true;
+    lastPlaylistsOn = playlistsOn();
     document.addEventListener("yt-navigate-finish", sync);
-    YTFP.settings?.onChange?.(sync);
+    YTFP.settings?.onChange?.(onSettingsChange);
     sync();
   }
 
   function destroy() {
     document.removeEventListener("yt-navigate-finish", sync);
-    YTFP.settings?.offChange?.(sync);
+    YTFP.settings?.offChange?.(onSettingsChange);
     observer?.disconnect(); observer = null;
     clearTimeout(timer); timer = null; clearTimeout(errorTimer);
     for (const [thumbnail, entry] of entries) remove(thumbnail, entry);

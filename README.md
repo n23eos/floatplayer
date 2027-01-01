@@ -14,6 +14,12 @@ _[Русская версия](README.ru.md)_
 - Privacy policy — [PRIVACY.md](PRIVACY.md)
 - Author — [@Raincoat_talk](https://x.com/Raincoat_talk)
 
+## Version 1.23.1
+
+- **Core & playback hardening**: safe rollback and cleanup on PiP setup failures or early bailouts; playback hotkeys ignore modifier combinations (`Alt`, `Ctrl`, `Meta`), keep working after clicking panel buttons, and skip percentage `0–9` seeking on live streams; improved `audioBoost` sleep fade/mute state and `watchLiveStall` guards; chapters dropdown renders above side panels and closes on outside video clicks without triggering pause; Shorts PiP displays Like/Dislike buttons cleanly in the bottom panel.
+- **Page & feature reliability**: saved Night Mode applies on page load; page panel stays open while typing in inputs; serialized `playlistsStore` writes prevent lost items or duplicate default playlists; 1-track playlist repeat seeks smoothly to `0`; live chat iframe unloads via `about:blank`; comments panel recovers and supports Retry on errors; SPA Shorts→Watch reaction targeting ignores hidden Shorts containers.
+- **UI, CSS & accessibility**: non-disruptive `options` saving without flashing or dropping focus; accurate closing status in `popup`; improved dark-mode contrast, `:focus-visible`, `prefers-reduced-motion`, and cleaned-up CSS/localization/docs.
+
 ## Version 1.23.0
 
 - **Personal playlists (off by default)**: enable in Settings to build and play
@@ -37,6 +43,27 @@ the installed version and update checks. Chrome-prepared updates can be
 applied after closing the player. Unpacked installations still require
 replacing the local files and reloading the extension.
 
+## Version 1.22
+
+Hover over a supported video thumbnail on the YouTube homepage to show the
+small FloatPlayer button beside its duration. It opens the full player and
+navigates the source tab to the selected video without changing your saved
+window mode. Keyboard focus also reveals the button. Ads and Shorts are excluded.
+
+## Version 1.20
+
+- Compact page controls with a shared More menu, pinned tools and a draggable
+  handle. Position is stored relative to the player and can be reset.
+- Direct speed presets: 1×, 1.25×, 1.5× and 2× on the page and in PiP.
+- Shorts use a compact 3-row bottom panel, a Repeat/Next switch and history
+  in More.
+- The last 100 Shorts are stored on this device, with recording and clear
+  controls in settings. History navigation preserves the search playlist.
+- Save a channel's speed and volume from More; amplification above 100%
+  requires an explicit checkbox. Manage saved profiles in settings.
+- Publication date, views and channel ID are verified against the current
+  video. Stale page markup falls back to the video's own YouTube watch page.
+
 ## Why it beats native PiP and other extensions
 
 | | Chrome native PiP | Popup extensions | **FloatPlayer** |
@@ -51,27 +78,6 @@ replacing the local files and reloading the extension.
 Playback never restarts: the actual YouTube player moves into the window, so
 your account, history, quality and captions are preserved. YouTube ads are
 neither blocked nor skipped (Web Store safe).
-
-## Version 1.22
-
-Hover over a supported video thumbnail on the YouTube homepage to show the
-small FloatPlayer button beside its duration. It opens the full player and
-navigates the source tab to the selected video without changing your saved
-window mode. Keyboard focus also reveals the button. Ads and Shorts are excluded.
-
-## Version 1.20
-
-- Compact page controls with a shared More menu, pinned tools and a draggable
-  handle. Position is stored relative to the player and can be reset.
-- Direct speed presets: 1×, 1.25×, 1.5× and 2× on the page and in PiP.
-- Shorts use a left/right action rail, a Repeat/Next switch and a seek bar
-  that preserves pause state. Short PiP windows move extra tools into More.
-- The last 100 Shorts are stored on this device, with recording and clear
-  controls in settings. History navigation preserves the search playlist.
-- Save a channel's speed and volume from More; amplification above 100%
-  requires an explicit checkbox. Manage saved profiles in settings.
-- Publication date, views and channel ID are verified against the current
-  video. Stale page markup falls back to the video's own YouTube watch page.
 
 ## Version 1.19
 
@@ -102,8 +108,8 @@ immediately. This is a call-count reduction, not a measured CPU percentage.
   - the playback row in the middle:
     `[−30] [◀ previous] [⏯ play/pause] [▶ next] [+30]`;
   - **volume 0–100%** controls native video volume; 100–300% adds smooth
-    Web Audio gain. The **speed** slider supports 0.25x–3x with a configurable
-    step; clicking its label cycles 1 → 1.5 → 2;
+    Web Audio gain. **Speed** supports 0.25x–3x with a configurable step
+    plus direct `1× / 1.25× / 1.5× / 2×` presets;
   - **More** contains the tools below. Check a tool to pin it to the panel;
   - **A-B loop**: click 1 sets point A, click 2 sets point B, click 3 resets;
     plus loop for the whole video and autoplay of the next one;
@@ -112,8 +118,9 @@ immediately. This is a call-count reduction, not a measured CPU percentage.
   - the side-column toggle (comments, live chat, recommendations);
   - a **LIVE** badge on streams: how far behind the live edge you are, click
     to jump back to it.
-- **The same panel on the YouTube page** (optional): volume, speed and the
-  30-second jumps over the normal player, on hover.
+- **Compact page panel on YouTube** (optional): draggable handle, direct speed
+  and volume controls, two PiP mode buttons (full / clean video) and a shared
+  More menu with pinnable tools.
 - **Red progress strip** at the bottom: click or drag to seek, thickens on
   hover, chapter ticks on it and the chapter name in a tooltip above the panel.
   During ads a separate **white ad-progress strip** appears above it
@@ -137,22 +144,29 @@ immediately. This is a call-count reduction, not a measured CPU percentage.
 
 - **A button above Like** in the action rail pops the short into a vertical
   mini-window (sized for 9:16).
-- **Its own capsule above the panel**: `[like] [auto-advance] [search]`.
-  There is no dislike button in YouTube's Shorts markup, so there is none here.
+- **Compact 3-row bottom panel**: playback controls (`◀ / ▶`), volume slider
+  with mute, and tools row (`Like/Dislike`, speed presets, auto-advance toggle,
+  keyword search, and More with history, sleep timer, night mode, captions and
+  window size).
 - **Auto-advance**: when a short ends the next one starts automatically
-  (the switch in the capsule and the checkbox in the options are the same
+  (the switch in the panel and the checkbox in the options are the same
   setting).
-- **Search by keyword** (the magnifier): a field opens over the capsule, type a
-  word and press Enter — the window plays shorts found for it. Forward/back and
-  auto-advance then walk that list instead of the algorithmic feed; the
-  magnifier stays highlighted while the mode is on, `Esc` or a second click
-  turns it off. The search itself is a same-origin request to YouTube's own
-  `/results` page (no new permissions, no third-party host), and it takes the
-  first page of results (~30 shorts), stopping on the last one.
+- **Search by keyword** (the search button): a field opens over the panel, type
+  a word and press Enter — the window plays shorts found for it. Forward/back and
+  auto-advance then walk that list instead of the algorithmic feed; the button
+  stays highlighted while the mode is on, `Esc` or a second click turns it off.
+  The search itself is a same-origin request to YouTube's own `/results` page
+  (no new permissions, no third-party host), and it takes the first page of
+  results (~30 shorts), stopping on the last one.
 - The ◀/▶ buttons — and the `↑`/`↓` keys — scroll the Shorts feed straight from
   the window.
-- A narrow version of the panel fits the vertical window: no A-B and no ±30
-  buttons (a short is shorter than the jump).
+
+### Chapters and PiP modes
+
+With controls offers the current chapter and chapter navigation when YouTube
+provides chapter data. Compact mode hides the interface when the pointer leaves.
+Video only uses Chrome Native PiP without custom chapter controls. Choose the
+mode from either the page panel or the extension popup.
 
 ### The window
 
@@ -194,16 +208,20 @@ Rebind them at `chrome://extensions/shortcuts`.
 
 ### Options page
 
+- Playback preferences: automatic window aspect fitting (`autoFit`), 10-second
+  sleep timer audio fade (`sleepFade`).
 - Mini-window style: "Full (with panel)" or "Clean video (no strip)".
 - Auto-PiP when leaving the tab.
-- SponsorBlock on/off, auto-skip on/off, and the segment categories.
-- Shorts auto-advance.
 - Compact panel mode (hide until hover).
 - Control panel size: 100–200% slider (135% by default; touch screens get a bit more).
 - Panel on the YouTube page itself.
-- Speed slider step (0.1x / 0.25x / 0.5x).
+- Chat and comments background opacity (0–100%).
+- SponsorBlock on/off, auto-skip on/off, and the segment categories.
+- Speed slider step (0.1x / 0.25x / 0.5x) and Shorts auto-advance.
 - Volume ceiling (100 / 200 / 300%).
-- Interface language: English by default, Russian for Russian browsers.
+- Personal playlists: enable/disable, JSON export/import and clear.
+- Shorts history (keep last 100 locally / clear) and saved channel profiles.
+- Interface: 14 locales (English fallback for newer strings outside EN/RU).
 
 ### Miscellaneous
 
@@ -238,39 +256,62 @@ Build for the Web Store: `npm run build` → `dist/floatplayer-<version>.zip`.
 ```
 extension/
 ├── manifest.json           MV3, default_locale: en
+├── shared/                 settings schema, local records & playlists store
 ├── content/                content scripts (load order matters)
 │   ├── constants.js        YouTube selectors + defaults (single edit point)
 │   ├── utils.js            pure logic (covered by tests)
+│   ├── ui.js               shared SVG icons and <video> rebinding observer
 │   ├── settings.js         chrome.storage.sync + cache
-│   ├── player-api.js       player DOM wrapper (watch + shorts)
+│   ├── player-api.js       player DOM wrapper (watch + shorts + live)
 │   ├── audio-boost.js      Web Audio gain (0–300% volume)
 │   ├── night-mode.js       night mode over the video
 │   ├── pip-tooltip.js      in-window tooltips instead of native title
-│   ├── pip-controls.js     the bottom panel (sleep timer, Shorts capsule)
-│   ├── pip-progress.js     red/white progress strips, chapters
-│   ├── pip-related.js      recommendations column
+│   ├── navigation.js       confirmed SPA navigation helper
+│   ├── watch-queue.js      per-tab watch queue
+│   ├── playlists.js        personal playlists runtime
+│   ├── sleep-timer.js      tab-scoped sleep timer + audio fade
+│   ├── pip-sleep.js        sleep timer popover in PiP
+│   ├── window-size.js      PiP resize presets
+│   ├── pip-captions.js     captions controls in PiP
+│   ├── pip-search.js       Shorts keyword search popover in PiP
+│   ├── pip-menu.js         More menu & tool pinning
+│   ├── surface-controls.js shared controls & styles for page/PiP surfaces
+│   ├── panel-position.js   draggable relative position for page panel
+│   ├── shorts-runtime.js   Shorts auto-advance, loop & visit history
+│   ├── channel-profiles.js per-channel speed/volume profiles
+│   ├── playback-hotkeys.js in-window keyboard shortcuts
+│   ├── pip-history.js      Shorts history dialog in More
+│   ├── pip-playlists.js    playlists UI in PiP side drawer & page popover
+│   ├── pip-controls.js     the bottom panel
+│   ├── pip-progress.js     red/white progress strips, chapters, segments
+│   ├── pip-related.js      recommendations & queue column
 │   ├── pip-nav.js          playback buttons, click zones, pause badge
 │   ├── pip-comments.js     comments in the side column
 │   ├── pip-chat.js         live chat in the side column
+│   ├── video-metadata.js   video date, views, channel ID & reaction counts
 │   ├── pip-reactions.js    like/dislike buttons in the window
 │   ├── shorts-search.js    Shorts by keyword: search, list, stepping
+│   ├── pip-extras.js       mouse-wheel volume & copy link with timecode
+│   ├── pip-overlay.js      page overlay while player is in PiP
 │   ├── pip-controller.js   moves the player into Document PiP and back
+│   ├── thumbnail-launch.js homepage thumbnail PiP & playlist buttons
 │   ├── sponsor-block.js    SponsorBlock segments + auto-skip
-│   ├── page-panel.js       the same panel over the player on the page
-│   ├── page-controls.js    page-side controls and hotkeys
-│   ├── inject-button.js    page buttons, SPA navigation, hotkeys
-│   └── yt-navigate-bridge.js  MAIN world: calls YouTube's own router so a
-│                           Shorts jump does not reload the page
+│   ├── page-panel.js       floating control panel over the page player
+│   ├── page-controls.js    page-side night mode & SVG icon builder
+│   ├── inject-button.js    page buttons, SPA navigation, commands
+│   ├── yt-navigate-bridge.js  MAIN world: YouTube SPA router bridge
+│   └── captions-bridge.js     MAIN world: native player captions API bridge
 ├── pip/pip.css             PiP window styles (video-only whitelist)
-├── background/             service worker (hotkeys, install/update pages)
+├── background/             service worker (hotkeys, install/update, updates)
 ├── options/                options page (i18n via data-i18n)
-├── popup/                  toolbar popup: tab state and quick switches
-├── welcome/                first-run and post-update page
+├── popup/                  toolbar popup: tab state, mode, updates & quick switches
+├── welcome/                first-run and post-update interactive guide
 └── _locales/               14 languages, en is the default
 ```
 
-Tests: `npm install && npm test` — vitest over the pure functions
-(A-B logic, speed stepping, time formatting, SponsorBlock segments).
+Tests: `npm install && npm test` — Vitest suite covering DOM, async flows,
+storage, i18n, and pure logic (A–B loop, speed stepping, time formatting,
+SponsorBlock segments, live range, playlists, hotkeys).
 
 ## Manual E2E checklist before a release
 
@@ -282,10 +323,10 @@ Tests: `npm install && npm test` — vitest over the pure functions
 - [ ] Ads: white strip above the red one, everything restored afterwards.
 - [ ] SponsorBlock: green segments, automatic skip (on a video with a segment).
 - [ ] Shorts: button above Like, vertical window, ◀/▶ and ↑/↓, auto-advance.
-- [ ] Shorts capsule: like, the auto-advance switch (it reaches the options
-      page), the magnifier.
+- [ ] Shorts bottom panel: like/dislike, auto-advance toggle (syncs with
+      options), search, and history in More.
 - [ ] Shorts by keyword: search, ◀/▶ and auto-advance over the found list,
-      `Esc` and a second click on the magnifier turn the mode off.
+      `Esc` and a second click on search turn the mode off.
 - [ ] Comments in the side column on a regular video; live chat on a stream.
 - [ ] The chapter tooltip is drawn above the panel, not under it.
 - [ ] Sleep timer: preset and "custom…", UI hides, pauses when it runs out.
@@ -311,12 +352,6 @@ Future changes use OpenSpec: proposal → specs → design → tasks → impleme
 `$openspec-propose <change description>`.
 Install with `npm ci`; validate specifications with `npm run spec:check`.
 See [the workflow guide (Russian)](docs/openspec.md) for commands and project conventions.
-
-### Chapters and PiP modes
-With controls offers the current chapter and chapter navigation when YouTube
-provides chapter data. Compact mode hides the interface when the pointer leaves.
-Video only uses Chrome Native PiP without custom chapter controls. Choose the
-mode from either the page panel or the extension popup.
 
 ## Support
 

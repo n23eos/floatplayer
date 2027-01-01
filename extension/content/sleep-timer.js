@@ -7,7 +7,11 @@ YTFP.sleepTimer = (() => {
   let loopVideo = null, loopBefore = false;
   const listeners = new Set();
   const get = () => ({ mode, remaining: deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 0 });
-  const emit = () => { for (const fn of listeners) fn(get()); };
+  const emit = () => {
+    for (const fn of listeners) {
+      try { fn(get()); } catch (error) { console.warn("[YTFP] Sleep timer listener failed:", error); }
+    }
+  };
   function stop() {
     clearInterval(ticker); ticker = null; deadline = null; mode = "off";
     if (loopVideo) { loopVideo.loop = loopBefore; loopVideo = null; }
@@ -16,6 +20,7 @@ YTFP.sleepTimer = (() => {
   }
   function finish() {
     blocked = true;
+    attachVideo();
     const current = YTFP.playerApi.getVideo();
     if (current) current.pause();
     stop();
@@ -43,7 +48,11 @@ YTFP.sleepTimer = (() => {
       video.loop = false;
       if (targetId !== YTFP.playerApi.getVideoId()) { finish(); return; }
     }
-    const remaining = mode === "time" ? get().remaining : video && !YTFP.playerApi.isAdShowing() ? (video.duration - video.currentTime) / (video.playbackRate || 1) : Infinity;
+    const endRemaining = video && !YTFP.playerApi.isAdShowing() &&
+      Number.isFinite(video.duration) && video.duration > 0
+      ? (video.duration - video.currentTime) / (video.playbackRate || 1)
+      : Infinity;
+    const remaining = mode === "time" ? get().remaining : endRemaining;
     YTFP.audioBoost.setFade(YTFP.settings.get().sleepFade && remaining < 10 ? Math.max(0, remaining / 10) : 1);
     emit();
   }

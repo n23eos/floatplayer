@@ -17,8 +17,9 @@
     <span class="state-dot" id="stateDot"></span>
     <span id="stateText" data-i18n="popupStateChecking">Checking…</span>
   </p>
+  <p class="video-title" id="videoTitle" aria-live="polite" hidden></p>
 
-  <div class="mode-choices">
+  <div class="mode-choices" role="group" data-i18n-aria-label="optWindowModeLabel" aria-label="Mini-window style">
     <button class="mode-choice" type="button" data-mode="document"
       data-i18n-title="modeControls" title="Window with controls" aria-label="Window with controls">
       <svg class="mode-preview" viewBox="0 0 64 42" aria-hidden="true">
@@ -67,13 +68,12 @@
     <button class="link" id="openOptions" type="button" data-i18n="popupSettings">All settings</button>
   </footer>
 
-  <section class="updates" aria-label="Updates" data-i18n-title="updatesTitle">
+  <section class="updates" aria-label="Updates" data-i18n-aria-label="updatesTitle">
     <div class="update-row"><span id="extensionVersion"></span><button class="link" id="updateAction" type="button" disabled data-i18n="updateCheck">Check for updates</button></div>
     <p id="updateStatus" role="status" aria-live="polite"></p>
     <p id="updateHint" hidden data-i18n="updateHint">Close the floating player before updating. Reload YouTube tabs after the update.</p>
   </section>
 
-  <p id="videoTitle" aria-live="polite" style="margin: 8px 16px; font-size: 12px; overflow-wrap: anywhere"></p>
   <script src="../shared/settings-schema.js"></script>
   <script src="popup.js"></script>
   <script src="updates.js"></script>

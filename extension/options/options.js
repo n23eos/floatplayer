@@ -15,6 +15,7 @@ function applyI18n() {
   }
 }
 applyI18n();
+document.documentElement.lang = chrome.i18n.getUILanguage?.() || "en";
 
 // Версию берём из манифеста, чтобы она не разъезжалась с релизом.
 document.getElementById("version").textContent = `v${chrome.runtime.getManifest().version}`;
@@ -103,10 +104,12 @@ let loadRevision = 0;
 // иначе форма скакнула бы обратно на старое значение.
 let saveCount = 0;
 
-async function loadIntoForm() {
+async function loadIntoForm({ silent = false } = {}) {
   const revision = ++loadRevision;
   const startedAt = saveCount;
-  setFormState("loading");
+  if (!silent) {
+    setFormState("loading");
+  }
   let settings;
   try {
     // panelScale и старый panelSize запрашиваем с null вместо значения по
@@ -122,49 +125,64 @@ async function loadIntoForm() {
       return;
     }
     console.warn("[YTFP] Failed to read settings:", error);
-    isFormReady = false;
-    setFormState("error");
+    if (!silent) {
+      isFormReady = false;
+      setFormState("error");
+    }
     return;
   }
   if (revision !== loadRevision) {
     return;
   }
   if (startedAt !== saveCount) {
-    setFormState(isFormReady ? "ready" : "error");
+    if (!silent) {
+      setFormState(isFormReady ? "ready" : "error");
+    }
     return; // пока читали, форму уже сохранили — ответ протух
   }
-  if (elements.autoFit) elements.autoFit.checked = Boolean(settings.autoFit);
-  if (elements.sleepFade) elements.sleepFade.checked = Boolean(settings.sleepFade);
-  elements.autoPip.checked = Boolean(settings.autoPip);
-  if (elements.shortsHistory) elements.shortsHistory.checked = settings.shortsHistory !== false;
-  if (elements.playlistsEnabled) elements.playlistsEnabled.checked = Boolean(settings.playlistsEnabled);
+  const setChecked = (el, next) => {
+    if (el && el.checked !== next) el.checked = next;
+  };
+  setChecked(elements.autoFit, Boolean(settings.autoFit));
+  setChecked(elements.sleepFade, Boolean(settings.sleepFade));
+  setChecked(elements.autoPip, Boolean(settings.autoPip));
+  setChecked(elements.shortsHistory, settings.shortsHistory !== false);
+  setChecked(elements.playlistsEnabled, Boolean(settings.playlistsEnabled));
   setSelectValue(elements.windowMode, settings.windowMode, DEFAULT_SETTINGS.windowMode);
-  elements.sponsorSkip.checked = Boolean(settings.sponsorSkip);
-  elements.sponsorAutoSkip.checked = Boolean(settings.sponsorAutoSkip);
+  setChecked(elements.sponsorSkip, Boolean(settings.sponsorSkip));
+  setChecked(elements.sponsorAutoSkip, Boolean(settings.sponsorAutoSkip));
   const categories = Array.isArray(settings.sponsorCategories)
     ? settings.sponsorCategories
     : DEFAULT_SETTINGS.sponsorCategories;
   for (const checkbox of getCategoryCheckboxes()) {
-    checkbox.checked = categories.includes(checkbox.value);
+    setChecked(checkbox, categories.includes(checkbox.value));
   }
-  elements.shortsAutoNext.checked = Boolean(settings.shortsAutoNext);
-  elements.compactMode.checked = Boolean(settings.compactMode);
-  elements.panelScale.value = String(
+  setChecked(elements.shortsAutoNext, Boolean(settings.shortsAutoNext));
+  setChecked(elements.compactMode, Boolean(settings.compactMode));
+  const resolvedScale = String(
     resolvePanelScale(settings.panelScale, settings[LEGACY_PANEL_SIZE_KEY])
   );
+  if (elements.panelScale.value !== resolvedScale) {
+    elements.panelScale.value = resolvedScale;
+  }
   refreshPanelScaleLabel();
-  elements.pagePanel.checked = Boolean(settings.pagePanel);
+  setChecked(elements.pagePanel, Boolean(settings.pagePanel));
   setSelectValue(elements.speedStep, settings.speedStep, DEFAULT_SETTINGS.speedStep);
   setSelectValue(
     elements.volumeBoostMax,
     settings.volumeBoostMax,
     DEFAULT_SETTINGS.volumeBoostMax
   );
-  elements.chatPanelOpacity.value = String(normalizeChatOpacity(settings.chatPanelOpacity));
+  const normalizedOpacity = String(normalizeChatOpacity(settings.chatPanelOpacity));
+  if (elements.chatPanelOpacity.value !== normalizedOpacity) {
+    elements.chatPanelOpacity.value = normalizedOpacity;
+  }
   refreshChatOpacityLabel();
   refreshDependentRows();
   isFormReady = true;
-  setFormState("ready");
+  if (!silent) {
+    setFormState("ready");
+  }
 }
 
 function setFormState(state) {
@@ -219,6 +237,13 @@ function showToast(text, kind) {
     }, TOAST_FADE_MS);
   }, TOAST_VISIBLE_MS);
 }
+
+document.addEventListener("ytfp-options-toast", (event) => {
+  const detail = event?.detail;
+  if (detail?.text) {
+    showToast(detail.text, detail.kind);
+  }
+});
 
 async function save() {
   // Форму ещё не заполнили из хранилища — в DOM значения по умолчанию из
@@ -285,7 +310,7 @@ for (const checkbox of getCategoryCheckboxes()) {
 // Настройки могут поменяться из popup — форма не должна показывать старое.
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "sync") {
-    loadIntoForm();
+    loadIntoForm({ silent: isFormReady });
   }
 });
 

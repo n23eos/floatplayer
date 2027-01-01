@@ -11,6 +11,12 @@
 
   let generation = 0;
   let playlistGen = 0;
+  let hasPlaylists = false;
+
+  function notify(text, kind = "ok") {
+    status.textContent = text;
+    document.dispatchEvent(new CustomEvent("ytfp-options-toast", { detail: { text, kind } }));
+  }
 
   async function render() {
     const ticket = ++generation;
@@ -27,7 +33,7 @@
         remove.onclick = async () => {
           remove.disabled = true;
           try { await YTFP.localRecords.removeProfile(profile.id); status.textContent = ""; await render(); }
-          catch { status.textContent = t("optSaveError", "Could not save"); remove.disabled = false; }
+          catch { notify(t("optSaveError", "Could not save"), "error"); remove.disabled = false; }
         };
         row.append(title, remove); list.append(row);
       }
@@ -40,26 +46,30 @@
     try {
       const playlists = await YTFP.playlistsStore.list();
       if (ticket !== playlistGen) return;
+      hasPlaylists = playlists.length > 0;
       const totalVideos = playlists.reduce((sum, pl) => sum + pl.items.length, 0);
       if (!playlists.length) {
         playlistsSummary.textContent = t("playlistsEmptySummary", "No saved playlists");
       } else {
         playlistsSummary.textContent = `${t("playlistsTitle", "Playlists")}: ${playlists.length} · ${t("playlistsVideosCount", "Videos")}: ${totalVideos}`;
       }
-      if (exportBtn) exportBtn.disabled = playlists.length === 0;
-      if (clearPlaylistsBtn) clearPlaylistsBtn.disabled = playlists.length === 0;
+      if (exportBtn) exportBtn.disabled = !hasPlaylists;
+      if (clearPlaylistsBtn) clearPlaylistsBtn.disabled = !hasPlaylists;
     } catch {
       if (ticket === playlistGen) {
         playlistsSummary.textContent = t("historyLoadError", "Could not load local data");
+        if (exportBtn) exportBtn.disabled = !hasPlaylists;
+        if (clearPlaylistsBtn) clearPlaylistsBtn.disabled = !hasPlaylists;
       }
     }
   }
 
   document.getElementById("clearShortsHistory").onclick = async (event) => {
-    event.currentTarget.disabled = true;
-    try { await YTFP.localRecords.clearVisits(); status.textContent = t("historyCleared", "History cleared"); }
-    catch { status.textContent = t("optSaveError", "Could not save"); }
-    finally { document.getElementById("clearShortsHistory").disabled = false; }
+    const btn = event.currentTarget;
+    btn.disabled = true;
+    try { await YTFP.localRecords.clearVisits(); notify(t("historyCleared", "History cleared")); }
+    catch { notify(t("optSaveError", "Could not save"), "error"); }
+    finally { btn.disabled = false; }
   };
 
   if (exportBtn && YTFP.playlistsStore) {
@@ -76,9 +86,9 @@
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        status.textContent = t("playlistsExported", "Playlists exported");
+        notify(t("playlistsExported", "Playlists exported"));
       } catch {
-        status.textContent = t("optSaveError", "Couldn't save. Try again.");
+        notify(t("optSaveError", "Couldn't save. Try again."), "error");
       } finally {
         renderPlaylistsSummary();
       }
@@ -95,12 +105,14 @@
       try {
         const text = await file.text();
         const result = await YTFP.playlistsStore.importData(text);
-        status.textContent = result.importedCount > 0
-          ? `${t("playlistsImported", "Imported playlists")}: ${result.importedCount}`
-          : t("playlistsImportEmpty", "No valid playlists found in file");
+        if (result.importedCount > 0) {
+          notify(`${t("playlistsImported", "Imported playlists")}: ${result.importedCount}`);
+        } else {
+          notify(t("playlistsImportEmpty", "No valid playlists found in file"), "error");
+        }
         await renderPlaylistsSummary();
       } catch {
-        status.textContent = t("playlistsImportError", "Could not import file. Check JSON format.");
+        notify(t("playlistsImportError", "Could not import file. Check JSON format."), "error");
       } finally {
         importBtn.disabled = false;
       }
@@ -112,10 +124,10 @@
       clearPlaylistsBtn.disabled = true;
       try {
         await YTFP.playlistsStore.clearAll();
-        status.textContent = t("playlistsCleared", "Playlists cleared");
+        notify(t("playlistsCleared", "Playlists cleared"));
         await renderPlaylistsSummary();
       } catch {
-        status.textContent = t("optSaveError", "Couldn't save. Try again.");
+        notify(t("optSaveError", "Couldn't save. Try again."), "error");
         renderPlaylistsSummary();
       }
     };

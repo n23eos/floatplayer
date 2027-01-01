@@ -50,6 +50,13 @@ YTFP.pipHistory = (() => {
 
     let disposed = false;
     let generation = 0;
+    let visiting = false;
+
+    function setItemsDisabled(disabled) {
+      for (const btn of list.querySelectorAll(".ytfp-history-item")) {
+        btn.disabled = disabled;
+      }
+    }
 
     function setStatus(message, retry) {
       status.replaceChildren();
@@ -72,6 +79,7 @@ YTFP.pipHistory = (() => {
       if (panel.hidden) return;
       const focusedInside = panel.contains(doc.activeElement);
       generation += 1;
+      visiting = false;
       panel.hidden = true;
       trigger.setAttribute("aria-expanded", "false");
       if (restoreFocus && trigger.isConnected && !trigger.closest('[hidden]') && !doc.body.classList.contains('ytfp-ui-hidden')) trigger.focus({ preventScroll: true });
@@ -80,8 +88,10 @@ YTFP.pipHistory = (() => {
     }
 
     async function visit(item, button) {
+      if (visiting || disposed) return;
+      visiting = true;
       const ticket = ++generation;
-      button.disabled = true;
+      setItemsDisabled(true);
       setStatus(t("historyOpening", "Opening video..."));
       try {
         const opened = await YTFP.shortsRuntime.revisit(item.id);
@@ -102,7 +112,8 @@ YTFP.pipHistory = (() => {
           );
         }
       } finally {
-        if (!disposed && ticket === generation) button.disabled = false;
+        visiting = false;
+        if (!disposed) setItemsDisabled(false);
       }
     }
 

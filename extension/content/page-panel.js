@@ -12,7 +12,11 @@ YTFP.pagePanel = (() => {
     const volume = YTFP.surfaceControls.volume(document,getVideo), speed = YTFP.surfaceControls.speed(document,getVideo);
     const playback = document.createElement('div');
     const play = button(document,'▶',() => YTFP.playerApi.togglePlayPause(),t('playTooltip','Play / pause'));
-    playback.append(button(document,'−30',() => YTFP.playerApi.seekBy(-30)),play,button(document,'+30',() => YTFP.playerApi.seekBy(30)));
+    playback.append(
+      button(document,'−30',() => YTFP.playerApi.seekBy(-30),t('jumpBack','Back 30 seconds')),
+      play,
+      button(document,'+30',() => YTFP.playerApi.seekBy(30),t('jumpForward','Forward 30 seconds'))
+    );
     YTFP.pageControls.ensureNightReady();
     const night = button(document,'☾',() => YTFP.pageControls.cycleNight(),t('nightTooltip','Night mode')); night.classList.add(YTFP.pageControls.NIGHT_BUTTON_CLASS);
     const status = document.createElement('span'); status.setAttribute('role','status');
@@ -53,25 +57,31 @@ YTFP.pagePanel = (() => {
     const syncMode = settings => paintMode(settings.windowMode);
     YTFP.settings.onChange(syncMode); syncMode(YTFP.settings.get());
     panel.append(handle,speed.element,volume.element,full,clean,menu.element,menu.pins,status);
-    root.append(panel); position = YTFP.panelPosition.attach(panel,handle,root);
+    root.append(panel); YTFP.pageControls.refreshNightButtons(); position = YTFP.panelPosition.attach(panel,handle,root);
     let hideTimer, overPanel = false, keyboard = false;
+    function hasActiveInteraction() {
+      const active = document.activeElement;
+      return Boolean(active && panel.contains(active) &&
+        active.closest('input:not([type="checkbox"]):not([type="range"]), textarea, select'));
+    }
     function hide() {
       clearTimeout(hideTimer);
+      if (hasActiveInteraction()) return;
       panel.classList.remove('ytfp-page-panel--visible');
       for (const details of panel.querySelectorAll('details[open]')) details.open = false;
       panel.querySelector('.ytfp-more-panel').hidden = true;
     }
     function schedule() {
       clearTimeout(hideTimer);
-      if (!overPanel && !keyboard) hideTimer = setTimeout(hide,1800);
+      if (!overPanel && !keyboard && !hasActiveInteraction()) hideTimer = setTimeout(hide,1800);
     }
     function show() { panel.classList.add('ytfp-page-panel--visible'); schedule(); }
-    function leave() { overPanel = false; if (!keyboard) hide(); }
+    function leave() { overPanel = false; if (!keyboard && !hasActiveInteraction()) hide(); }
     function enterPanel() { overPanel = true; clearTimeout(hideTimer); }
     function leavePanel() { overPanel = false; schedule(); }
     function pointer() { keyboard = false; }
     function key(event) { if (event.key === 'Tab') { keyboard = true; show(); } }
-    function focus() { if (keyboard) show(); }
+    function focus() { if (keyboard || hasActiveInteraction()) show(); }
     function blur(event) { if (!panel.contains(event.relatedTarget)) { keyboard = false; schedule(); } }
     root.addEventListener('pointermove',show); root.addEventListener('pointerenter',show);
     root.addEventListener('pointerleave',leave); root.addEventListener('pointerdown',pointer,true);
@@ -101,7 +111,7 @@ YTFP.pagePanel = (() => {
     }
     const sync = () => { const settings = YTFP.settings.get(); syncPlayback(); panel.style.fontSize = `${13 * settings.panelScale / 135}px`; volume.sync(); speed.sync(); };
     sync();
-    return { panel, root, sync, cleanup() { boundVideo?.removeEventListener('play',syncPlayback); boundVideo?.removeEventListener('pause',syncPlayback); boundVideo?.removeEventListener('ended',syncPlayback); boundVideo=null; YTFP.settings.offChange(syncMode); cleanupVisibility(); playlistsControl?.cleanup(); menu.cleanup(); volume.cleanup(); speed.cleanup(); position.cleanup(); panel.remove(); } };
+    return { panel, root, sync, cleanup() { boundVideo?.removeEventListener('play',syncPlayback); boundVideo?.removeEventListener('pause',syncPlayback); boundVideo?.removeEventListener('ended',syncPlayback); boundVideo=null; YTFP.settings.offChange(syncMode); cleanupVisibility(); profile?.cleanup?.(); playlistsControl?.cleanup(); menu.cleanup(); volume.cleanup(); speed.cleanup(); position.cleanup(); panel.remove(); } };
   }
   function ensurePanel() {
     const settings = YTFP.settings.get();

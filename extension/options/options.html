@@ -22,6 +22,7 @@
     <button class="load-retry" id="retryLoad" type="button" data-i18n="optRetry" hidden>Try again</button>
   </div>
 
+  <main>
   <fieldset class="settings-form" id="settingsForm" disabled aria-busy="true">
   <section class="card">
     <h2 class="card-title" data-i18n="optTools">Playback preferences</h2>
@@ -117,9 +118,9 @@
       <input type="checkbox" class="toggle" id="sponsorAutoSkip">
     </label>
 
-    <fieldset class="row" data-requires="sponsorSkip" id="sponsorCategoriesRow">
+    <fieldset class="row" data-requires="sponsorSkip" id="sponsorCategoriesRow" aria-labelledby="sponsorCategoriesLabel">
       <span class="row-text">
-        <span class="row-label" data-i18n="optCategoriesLabel">Segment categories</span>
+        <span class="row-label" id="sponsorCategoriesLabel" data-i18n="optCategoriesLabel">Segment categories</span>
         <small class="row-hint" data-i18n="optCategoriesHint">Which SponsorBlock categories to highlight and skip.</small>
       </span>
       <span class="chips">
@@ -210,6 +211,7 @@
     <div id="channelProfiles"></div><p id="localDataStatus" role="status"></p>
   </section>
   </fieldset>
+  </main>
   <a class="pawplay-promo" href="https://chromewebstore.google.com/detail/pawplay/hiclbjaochideikofjcjldfioonefghn"
      target="_blank" rel="noopener noreferrer" aria-labelledby="pawplay-title pawplay-cta" aria-describedby="pawplay-description">
     <img class="pawplay-promo__icon" src="../icons/pawplay128.png" width="64" height="64" alt="">

@@ -14,16 +14,7 @@ YTFP.pipNav = (() => {
   };
 
   function createIcon(doc, name, size) {
-    const SVG_NS = "http://www.w3.org/2000/svg";
-    const svg = doc.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("width", String(size));
-    svg.setAttribute("height", String(size));
-    svg.setAttribute("fill", "currentColor");
-    const path = doc.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", ICONS[name]);
-    svg.appendChild(path);
-    return svg;
+    return YTFP.ui.icon(doc, ICONS[name], size);
   }
 
   function t(key, fallback) {
@@ -184,7 +175,6 @@ YTFP.pipNav = (() => {
         video.removeEventListener("pause", refreshPlayState);
       };
     });
-    refreshPlayState();
 
     // Ряд кнопок в корень не кладём: его забирает нижняя капсула
     // (pip-controller). Здесь остаётся то, что рисуется поверх кадра —

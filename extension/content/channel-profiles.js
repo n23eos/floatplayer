@@ -48,6 +48,8 @@ YTFP.channelProfiles = (() => {
     const allowBoost = doc.createElement('input'); allowBoost.type = 'checkbox';
     label.append(allowBoost,doc.createTextNode(t('profileBoost','Also remember amplification above 100%')));
     const status = doc.createElement('span'); status.setAttribute('role','status');
+    const clearStatus = () => { status.textContent = ''; };
+    document.addEventListener('yt-navigate-finish', clearStatus);
     const save = button(doc,t('profileSave','Remember for this channel'),async () => {
       const owner = channel(), video = YTFP.playerApi.getVideo();
       if (!owner || !video || YTFP.playerApi.isAdShowing()) { status.textContent = t('profileUnavailable','Channel data is not available yet'); return; }
@@ -59,7 +61,7 @@ YTFP.channelProfiles = (() => {
       finally { save.disabled = false; }
     });
     element.append(save,label,status);
-    return {element};
+    return {element, cleanup() { document.removeEventListener('yt-navigate-finish', clearStatus); }};
   }
   return { sync, channel, build };
 })();

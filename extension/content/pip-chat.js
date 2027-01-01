@@ -45,16 +45,7 @@ YTFP.pipChat = (() => {
   }
 
   function createIcon(doc, pathData) {
-    const SVG_NS = "http://www.w3.org/2000/svg";
-    const svg = doc.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("width", "16");
-    svg.setAttribute("height", "16");
-    svg.setAttribute("fill", "currentColor");
-    const path = doc.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", pathData);
-    svg.appendChild(path);
-    return svg;
+    return YTFP.ui.icon(doc, pathData, 16);
   }
 
   function chatUrl(videoId) {
@@ -68,7 +59,9 @@ YTFP.pipChat = (() => {
     root.className = "ytfp-chat-root";
 
     const toggle = pipDocument.createElement("button");
+    toggle.type = "button";
     toggle.className = "ytfp-chat-toggle";
+    toggle.setAttribute("aria-expanded", "false");
 
     const panel = pipDocument.createElement("div");
     panel.className = "ytfp-chat-panel";
@@ -154,6 +147,7 @@ YTFP.pipChat = (() => {
       isOpen = open;
       panel.classList.toggle("ytfp-chat-panel--open", open);
       toggle.classList.toggle("ytfp-chat-toggle--open", open);
+      toggle.setAttribute("aria-expanded", String(open));
       // Панель рекомендаций живёт в том же углу. Пока панель открыта, прячем
       // её классом на <body> — CSS вместо обращения к чужому модулю.
       pipDocument.body.classList.toggle("ytfp-chat-open", open);
@@ -161,7 +155,7 @@ YTFP.pipChat = (() => {
         refresh();
       } else if (loadedVideoId !== null) {
         loadedVideoId = null;
-        frame.removeAttribute("src");
+        frame.src = "about:blank";
       }
     }
 
@@ -180,7 +174,7 @@ YTFP.pipChat = (() => {
       // уведомлений, а вернувшись на эфир, syncFrame() загрузит его заново.
       if (!isChat && loadedVideoId !== null) {
         loadedVideoId = null;
-        frame.removeAttribute("src");
+        frame.src = "about:blank";
       }
     }
 
@@ -199,7 +193,7 @@ YTFP.pipChat = (() => {
     function onKeyDown(event) {
       if (event.key === "Escape" && isOpen) {
         event.preventDefault();
-        event.stopPropagation();
+        event.stopImmediatePropagation();
         setOpen(false);
         if (toggle.isConnected && !toggle.closest("[hidden]")) {
           toggle.focus({ preventScroll: true });

@@ -1,6 +1,7 @@
 "use strict";
 var YTFP = globalThis.YTFP || (globalThis.YTFP = {});
 YTFP.pipMenu = (() => {
+  let menuSeq = 0;
   function build(doc, tools, { host = doc.body, pinKey = "pinnedTools" } = {}) {
     const element = doc.createElement("details"); element.className = "ytfp-more";
     const summary = doc.createElement("summary"); summary.className = "ytfp-btn";
@@ -8,6 +9,11 @@ YTFP.pipMenu = (() => {
     summary.setAttribute("aria-label", chrome.i18n.getMessage("moreTools") || "More");
     summary.title = summary.getAttribute("aria-label");
     const panel = doc.createElement("div"); panel.className = "ytfp-more-panel ytfp-surface-menu ytfp-surface";
+    panel.id = `ytfp-more-panel-${++menuSeq}`;
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", summary.getAttribute("aria-label"));
+    summary.setAttribute("aria-controls", panel.id);
+    summary.setAttribute("aria-expanded", "false");
     const pins = doc.createElement("div"); pins.className = "ytfp-pinned-tools";
     const rows = [];
     const groups = [
@@ -20,6 +26,8 @@ YTFP.pipMenu = (() => {
       const entries = ids.flatMap(id => tools.filter(tool => tool[0] === id && tool[3]));
       return entries.length ? [{ heading: chrome.i18n.getMessage(key) || fallback }, ...entries] : [];
     }).concat(tools.filter(tool => !grouped.has(tool[0])));
+    let pendingPins = null;
+    let pinSaveChain = Promise.resolve();
     for (const tool of ordered) {
       if (tool.heading) {
         const heading = doc.createElement("h3"); heading.className = "ytfp-menu-group";
@@ -36,16 +44,27 @@ YTFP.pipMenu = (() => {
       pin.setAttribute("aria-label", `${chrome.i18n.getMessage("pinTool") || "Pin"}: ${title.textContent}`);
       pin.title = pin.getAttribute("aria-label");
       pin.hidden = !pinnable;
-      pin.onchange = async () => {
-        const current = YTFP.settings.get()[pinKey].filter(item => item !== id);
-        if (pin.checked) current.push(id);
-        try { await chrome.storage.sync.set({ [pinKey]: current }); }
-        catch { pin.checked = !pin.checked; }
+      pin.onchange = () => {
+        const base = pendingPins || YTFP.settings.get()[pinKey] || [];
+        const next = base.filter(item => item !== id);
+        if (pin.checked) next.push(id);
+        pendingPins = next;
+        const snapshot = next.slice();
+        pinSaveChain = pinSaveChain.catch(() => {}).then(async () => {
+          try {
+            await chrome.storage.sync.set({ [pinKey]: snapshot });
+          } catch {
+            if (pendingPins === next) pendingPins = null;
+            pin.checked = (YTFP.settings.get()[pinKey] || []).includes(id);
+          } finally {
+            if (pendingPins === next) pendingPins = null;
+          }
+        });
       };
       slot.append(control); row.append(title, pin, slot); panel.append(row);
       rows.push({ id, rowEl: row, control, slot, pin, pinnable, isVisible });
     }
-    const close = doc.createElement("button"); close.className = "ytfp-btn";
+    const close = doc.createElement("button"); close.type = "button"; close.className = "ytfp-btn";
     close.textContent = chrome.i18n.getMessage("menuDone") || "Done";
     close.onclick = () => { element.open = false; summary.focus(); };
     const header = doc.createElement("div"); header.className = "ytfp-menu-head";
@@ -55,7 +74,19 @@ YTFP.pipMenu = (() => {
     panel.hidden = true;
     host.append(panel);
     element.append(summary);
-    element.addEventListener("toggle", () => { panel.hidden = !element.open; });
+    let openedByKeyboard = false;
+    summary.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") openedByKeyboard = true;
+    });
+    summary.addEventListener("pointerdown", () => { openedByKeyboard = false; });
+    element.addEventListener("toggle", () => {
+      panel.hidden = !element.open;
+      summary.setAttribute("aria-expanded", String(element.open));
+      if (element.open && openedByKeyboard) {
+        openedByKeyboard = false;
+        close.focus({ preventScroll: true });
+      }
+    });
     function apply(settings) {
       for (const row of rows) {
         const visible = typeof row.isVisible === "function" ? Boolean(row.isVisible(settings)) : true;
@@ -72,10 +103,21 @@ YTFP.pipMenu = (() => {
       }
       pins.hidden = pins.childElementCount === 0;
     }
-    function keydown(event) { if (event.key === "Escape" && element.open) { event.stopPropagation(); element.open = false; summary.focus(); } }
+    function keydown(event) {
+      if (!element.isConnected) return;
+      if (event.key === "Escape" && element.open) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        element.open = false;
+        summary.focus();
+      }
+    }
     let consumeClick = false;
     const win = doc.defaultView;
+    function clearConsume() { consumeClick = false; }
+    function scheduleClearConsume() { if (consumeClick) setTimeout(clearConsume, 0); }
     function outside(event) {
+      if (!element.isConnected) { consumeClick = false; return; }
       const isOutside = !element.contains(event.target) && !panel.contains(event.target) && !event.target.closest?.('[data-ytfp-tool-popover]');
       if (event.type === "pointerdown") consumeClick = element.open && isOutside;
       if ((element.open && isOutside) || (event.type === "click" && consumeClick)) {
@@ -90,8 +132,20 @@ YTFP.pipMenu = (() => {
     // Window capture precedes both our navigation and YouTube's player handlers.
     win.addEventListener("pointerdown", outside, true);
     win.addEventListener("click", outside, true);
+    win.addEventListener("pointerup", scheduleClearConsume, true);
+    win.addEventListener("pointercancel", clearConsume, true);
+    win.addEventListener("blur", clearConsume);
     YTFP.settings.onChange(apply); apply(YTFP.settings.get());
-    return { element, pins, cleanup() { YTFP.settings.offChange(apply); win.removeEventListener("pointerdown", outside, true); win.removeEventListener("click", outside, true); doc.removeEventListener("keydown", keydown); panel.remove(); } };
+    return { element, pins, cleanup() {
+      YTFP.settings.offChange(apply);
+      win.removeEventListener("pointerdown", outside, true);
+      win.removeEventListener("click", outside, true);
+      win.removeEventListener("pointerup", scheduleClearConsume, true);
+      win.removeEventListener("pointercancel", clearConsume, true);
+      win.removeEventListener("blur", clearConsume);
+      doc.removeEventListener("keydown", keydown);
+      panel.remove();
+    } };
   }
   return { build };
 })();

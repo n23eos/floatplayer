@@ -5,11 +5,16 @@ YTFP.windowSize = (() => {
     if (!video || !video.videoWidth || !video.videoHeight) return false;
     const aspect = video.videoWidth / video.videoHeight;
     const widths = aspect < 1 ? { small: 280, medium: 360, large: 480 } : { small: 480, medium: 720, large: 960 };
-    const width = widths[preset] || pipWindow.innerWidth;
+    const maxWidth = Math.max(240, (pipWindow.screen?.availWidth || 1920) - 60);
     const maxHeight = Math.max(180, (pipWindow.screen?.availHeight || 1080) - 100);
-    const height = Math.min(Math.round(width / aspect), maxHeight);
+    let width = Math.min(widths[preset] || pipWindow.innerWidth, maxWidth);
+    let height = Math.round(width / aspect);
+    if (height > maxHeight) {
+      height = maxHeight;
+      width = Math.min(maxWidth, Math.round(height * aspect));
+    }
     try {
-      pipWindow.resizeTo(Math.round(height * aspect) + pipWindow.outerWidth - pipWindow.innerWidth,
+      pipWindow.resizeTo(width + pipWindow.outerWidth - pipWindow.innerWidth,
         height + pipWindow.outerHeight - pipWindow.innerHeight);
       return true;
     } catch { return false; }

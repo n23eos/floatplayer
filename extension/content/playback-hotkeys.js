@@ -2,16 +2,34 @@
 var YTFP = globalThis.YTFP || (globalThis.YTFP = {});
 YTFP.playbackHotkeys = (() => {
   function attach(pipDocument,{getVideo,isShorts=false,onPrev,onNext,refreshBoost=()=>{}}) {
-    function isInteractiveTarget(target) {
-      const tag = target && target.tagName;
-      return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" ||
-        target?.closest?.("button, summary, [role=slider], [contenteditable=true]");
+    function isInteractiveTarget(target, key) {
+      if (!target || !target.tagName) return false;
+      const tag = target.tagName;
+      if (tag === "SELECT" || tag === "TEXTAREA" || target.isContentEditable || target.closest?.('[contenteditable="true"]')) {
+        return true;
+      }
+      if (tag === "INPUT") {
+        if (target.type === "range") {
+          return ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", " ", "Enter"].includes(key);
+        }
+        return true;
+      }
+      if (target.closest?.('[role="slider"]')) {
+        return ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", " ", "Enter"].includes(key);
+      }
+      if (target.closest?.("button, summary, a[href]")) {
+        return key === " " || key === "Spacebar" || key === "Enter";
+      }
+      return false;
     }
 
     function onKeyDown(event) {
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
       const speedStep = YTFP.settings.get().speedStep;
       const speedRange = YTFP.utils.speedSliderRange(YTFP.SPEED_MIN,YTFP.SPEED_MAX,speedStep);
-      if (isInteractiveTarget(event.target)) {
+      if (isInteractiveTarget(event.target, event.key)) {
         return; // стрелки на слайдере двигают слайдер, не видео
       }
       const currentVideo = getVideo();
@@ -32,8 +50,8 @@ YTFP.playbackHotkeys = (() => {
       event.stopPropagation();
       // Цифры 0–9 — прыжок к N×10% видео (как на самом YouTube).
       if (/^[0-9]$/.test(hotkey)) {
-        if (YTFP.playerApi.isAdShowing()) {
-          return; // реклама не мотается
+        if (YTFP.playerApi.isAdShowing(currentVideo) || YTFP.playerApi.isLive(currentVideo)) {
+          return; // реклама и прямой эфир так не мотаются
         }
         const target = YTFP.utils.digitSeekTime(currentVideo.duration, Number(hotkey));
         if (target !== null) {
@@ -123,7 +141,9 @@ YTFP.playbackHotkeys = (() => {
       }
     }
     function onKeyUp(event) {
-      if (isInteractiveTarget(event.target) || YTFP.utils.hotkeyFromEvent(event) !== " ") {
+      if (event.ctrlKey || event.metaKey || event.altKey ||
+          isInteractiveTarget(event.target, event.key) ||
+          YTFP.utils.hotkeyFromEvent(event) !== " ") {
         return;
       }
       // Перенесённый YouTube-плеер также слушает отпускание пробела. Если

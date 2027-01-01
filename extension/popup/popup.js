@@ -19,8 +19,15 @@ function applyI18n() {
       el.setAttribute("aria-label", message);
     }
   }
+  for (const el of document.querySelectorAll("[data-i18n-aria-label]")) {
+    const message = chrome.i18n.getMessage(el.dataset.i18nAriaLabel);
+    if (message) {
+      el.setAttribute("aria-label", message);
+    }
+  }
 }
 applyI18n();
+document.documentElement.lang = chrome.i18n.getUILanguage?.() || "en";
 
 const elements = {
   stateDot: document.getElementById("stateDot"),
@@ -164,9 +171,10 @@ async function refreshState() {
     });
     return;
   }
-  if (state.title) {
-    const title = document.getElementById("videoTitle");
-    if (title) title.textContent = state.title;
+  const titleEl = document.getElementById("videoTitle");
+  if (titleEl) {
+    titleEl.textContent = state.title || "";
+    titleEl.hidden = !state.title;
   }
   if (state.pipOpen) {
     pipOpen = true;
@@ -202,7 +210,9 @@ elements.primary.addEventListener("click", async () => {
   }
   actionPending = true;
   elements.primary.disabled = true;
-  elements.stateText.textContent = t("popupStateOpening", "Opening the mini-window...");
+  elements.stateText.textContent = pipOpen
+    ? t("popupStateClosing", "Returning the video…")
+    : t("popupStateOpening", "Opening the mini-window...");
   try {
     const message = { command: "toggle-pip" };
     if (!pipOpen) {

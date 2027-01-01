@@ -51,35 +51,33 @@ YTFP.pipReactions = (() => {
   }
 
   function createIcon(doc, name, flip) {
-    const SVG_NS = "http://www.w3.org/2000/svg";
-    const svg = doc.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("width", "16");
-    svg.setAttribute("height", "16");
-    svg.setAttribute("fill", "currentColor");
-    const path = doc.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", ICONS[name]);
+    const svg = YTFP.ui.icon(doc, ICONS[name], 16);
     if (flip) {
-      path.setAttribute("transform", "rotate(180 12 12)");
+      svg.firstChild?.setAttribute("transform", "rotate(180 12 12)");
     }
-    svg.appendChild(path);
     return svg;
   }
 
   /** Кнопка оценки на странице или null, если разметка не найдена. */
-  function findPageButton(selectorsKey) {
-    for (const selector of YTFP.SELECTORS[selectorsKey]) {
-      const button = document.querySelector(selector);
-      if (button) {
-        return button;
+  function findPageButton(kind) {
+    const isShorts = YTFP.playerApi.isShortsPage();
+    const key = isShorts
+      ? (kind === "like" ? "shortsLikeButtons" : "shortsDislikeButtons")
+      : (kind === "like" ? "likeButtons" : "dislikeButtons");
+    for (const selector of YTFP.SELECTORS[key] || []) {
+      for (const button of document.querySelectorAll(selector)) {
+        if (!button.closest("[hidden]")) {
+          return button;
+        }
       }
     }
     return null;
   }
 
   /** Одна кнопка. Возвращает { element, sync }. */
-  function createReaction(pipDocument, config) {
+  function createReaction(pipDocument, config, onAfterClick) {
     const button = pipDocument.createElement("button");
+    button.type = "button";
     button.className = `ytfp-reaction ytfp-reaction--${config.name}`;
 
     let active = false;
@@ -103,12 +101,15 @@ YTFP.pipReactions = (() => {
     }
 
     function sync() {
-      const pageButton = findPageButton(config.selectors);
+      const pageButton = findPageButton(config.name);
       // Пары на странице нет — прячем: у шортсов, например, кнопки «не
       // нравится» в разметке может не быть вовсе.
       button.hidden = pageButton === null;
-      count.textContent = YTFP.videoMetadata.reactionCount(pageButton);
-      count.title = count.textContent === "—" ? t("reactionCountUnavailable", "YouTube does not provide this count") : count.textContent;
+      const nextCount = YTFP.videoMetadata.reactionCount(pageButton);
+      if (count.textContent !== nextCount) {
+        count.textContent = nextCount;
+        count.title = nextCount === "—" ? t("reactionCountUnavailable", "YouTube does not provide this count") : nextCount;
+      }
       const nextActive =
         pageButton !== null && pageButton.getAttribute("aria-pressed") === "true";
       if (nextActive !== active) {
@@ -117,7 +118,7 @@ YTFP.pipReactions = (() => {
     }
 
     button.addEventListener("click", () => {
-      const pageButton = findPageButton(config.selectors);
+      const pageButton = findPageButton(config.name);
       if (!pageButton) {
         return;
       }
@@ -126,6 +127,7 @@ YTFP.pipReactions = (() => {
       // «залипала» бы почти на секунду. Если YouTube клик не принял (например,
       // пользователь не вошёл в аккаунт), ближайшая сверка вернёт всё назад.
       render(!active);
+      onAfterClick?.();
     });
 
     render(false);
@@ -141,7 +143,13 @@ YTFP.pipReactions = (() => {
       root.classList.add("ytfp-reactions--compact");
     }
 
-    const reactions = REACTIONS.map((config) => createReaction(pipDocument, config));
+    let clickSyncTimer = null;
+    function scheduleClickSync() {
+      clearTimeout(clickSyncTimer);
+      clickSyncTimer = setTimeout(sync, 120);
+    }
+
+    const reactions = REACTIONS.map((config) => createReaction(pipDocument, config, scheduleClickSync));
     root.append(...reactions.map((reaction) => reaction.element));
 
     function sync() {
@@ -152,7 +160,7 @@ YTFP.pipReactions = (() => {
 
     function apply(settings) { root.classList.toggle("ytfp-reactions--compact", settings.compactMode); }
     const onReveal = () => sync();
-    pipDocument.addEventListener("pointerenter", onReveal);
+    pipDocument.documentElement.addEventListener("pointerenter", onReveal);
     YTFP.settings.onChange(apply);
     sync();
     const ticker = setInterval(() => {
@@ -161,7 +169,8 @@ YTFP.pipReactions = (() => {
 
     function cleanup() {
       clearInterval(ticker);
-      pipDocument.removeEventListener("pointerenter", onReveal);
+      clearTimeout(clickSyncTimer);
+      pipDocument.documentElement.removeEventListener("pointerenter", onReveal);
       YTFP.settings.offChange(apply);
     }
 

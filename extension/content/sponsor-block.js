@@ -16,6 +16,9 @@ YTFP.sponsorBlock = (() => {
   let markerContainer = null;
   let skipButton = null;
   let attachedVideo = null;
+  let pendingAbort = null;
+  let retryTimers = [];
+  let initialized = false;
 
   function isEnabled() {
     return YTFP.settings.get().sponsorSkip;
@@ -43,13 +46,17 @@ YTFP.sponsorBlock = (() => {
     return YTFP.pip.getMovedPlayer() || document.querySelector(YTFP.SELECTORS.playerRoot);
   }
 
-  async function fetchSegments(videoId) {
+  async function fetchSegments(videoId, signal) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    const onOuterAbort = () => controller.abort();
+    signal?.addEventListener("abort", onOuterAbort, { once: true });
     try {
       const url =
         `${API_URL}?videoID=${encodeURIComponent(videoId)}` +
         `&categories=${encodeURIComponent(JSON.stringify(getCategories()))}`;
       // Таймаут: зависший API не должен вечно держать refresh().
-      const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) {
         return []; // 404 — для видео нет размеченных сегментов
       }
@@ -57,10 +64,14 @@ YTFP.sponsorBlock = (() => {
       const rawPairs = Array.isArray(data) ? data.map((item) => item && item.segment) : [];
       return YTFP.utils.normalizeSegments(rawPairs);
     } catch (error) {
+      if (signal?.aborted) return null;
       // null, а не пустой список: сбой сети — это «неизвестно», а не «сегментов
       // нет». Вызывающий по нему решает, оставить ли видео в кэше.
       console.warn("[YTFP] SponsorBlock fetch failed:", error);
       return null;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onOuterAbort);
     }
   }
 
@@ -124,12 +135,13 @@ YTFP.sponsorBlock = (() => {
   }
 
   function ensureSkipButton(playerRoot) {
-    if (skipButton && skipButton.ownerDocument === playerRoot.ownerDocument) {
+    if (skipButton && skipButton.ownerDocument === playerRoot.ownerDocument && playerRoot.contains(skipButton)) {
       return skipButton;
     }
     removeSkipButton();
     const label = chrome.i18n.getMessage("sbSkip") || "Skip sponsor segment";
     skipButton = playerRoot.ownerDocument.createElement("button");
+    skipButton.type = "button";
     skipButton.className = "ytfp-sb-skip";
     // Правый нижний угол, над рядом кнопок (он центрирован и занимает
     // полосу 22–62 px от низа). Раньше кнопка стояла по горизонтали там,
@@ -232,6 +244,8 @@ YTFP.sponsorBlock = (() => {
     const videoId = getVideoIdFromUrl();
 
     if (!videoId || !YTFP.playerApi.isWatchPage() || !isEnabled()) {
+      pendingAbort?.abort();
+      pendingAbort = null;
       attachVideoListeners(null);
       segments = [];
       document.dispatchEvent(new Event("ytfp-segments-changed"));
@@ -241,31 +255,30 @@ YTFP.sponsorBlock = (() => {
       return;
     }
     attachVideoListeners(YTFP.playerApi.getVideo());
-    const key = `${videoId}|${getCategories().join(",")}`;
+    const categories = getCategories();
+    const key = `${videoId}|${categories.join(",")}`;
     if (key === loadedKey) {
       renderMarkers(); // видео то же — просто перерисовать (например, после PiP)
       return;
     }
+    pendingAbort?.abort();
     loadedKey = key;
-    // Сегменты прошлого видео сбрасываем ДО запроса, а не после ответа:
-    // пока ответ летит, onTimeUpdate уже идёт по новому ролику, и старые
-    // границы дали бы автопропуск не в том месте (типовой случай — вставка
-    // с нуля секунды у предыдущего видео).
     segments = [];
     document.dispatchEvent(new Event("ytfp-segments-changed"));
     removeMarkers();
     hideSkipButton();
-    const fetched = await fetchSegments(videoId);
-    // Пока грузили — могли уйти на другое видео или сменить категории.
-    // Сегменты присваиваем только для актуального ключа: иначе автопропуск
-    // и маркеры работали бы по чужому видео.
-    if (loadedKey !== key) {
+    if (categories.length === 0) {
+      pendingAbort = null;
+      return;
+    }
+    const controller = new AbortController();
+    pendingAbort = controller;
+    const fetched = await fetchSegments(videoId, controller.signal);
+    if (pendingAbort === controller) pendingAbort = null;
+    if (controller.signal.aborted || loadedKey !== key) {
       return;
     }
     if (fetched === null) {
-      // Запрос не дошёл. Ключ снимаем, чтобы следующий заход (init делает
-      // вторую попытку через 2 секунды после навигации) перезапросил, —
-      // иначе одна сетевая осечка гасила бы SponsorBlock на всё видео.
       loadedKey = null;
       return;
     }
@@ -274,14 +287,20 @@ YTFP.sponsorBlock = (() => {
     renderMarkers();
   }
 
+  function scheduleRefresh() {
+    for (const timer of retryTimers) clearTimeout(timer);
+    retryTimers = [
+      setTimeout(refresh, 500),
+      setTimeout(refresh, 2000)
+    ];
+  }
+
   function init() {
-    document.addEventListener("yt-navigate-finish", () => {
-      // Плеер и <video> могут пересоздаваться — небольшая задержка.
-      setTimeout(refresh, 500);
-      setTimeout(refresh, 2000);
-    });
+    if (initialized) return;
+    initialized = true;
+    document.addEventListener("yt-navigate-finish", scheduleRefresh);
     YTFP.settings.onChange(refresh);
-    setTimeout(refresh, 500);
+    refresh();
   }
 
   /** Текущие сегменты (для красной полоски прогресса в PiP-окне). */
@@ -291,5 +310,3 @@ YTFP.sponsorBlock = (() => {
 
   return { init, refresh, getSegments };
 })();
-
-YTFP.sponsorBlock.init();

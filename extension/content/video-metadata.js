@@ -79,7 +79,7 @@ YTFP.videoMetadata = (() => {
         const found = html.length <= 8000000 ? extractPlayerData(html,id) : null;
         return found ? remember(found) : null;
       } catch { return null; }
-      finally { clearTimeout(timer); if (pending?.id === id) pending=null; }
+      finally { clearTimeout(timer); if (pending?.controller === controller) pending = null; }
     })();
     pending = { id,controller,promise };
     return promise;
@@ -104,19 +104,32 @@ YTFP.videoMetadata = (() => {
     if (!button) return "—";
     // Animated counters contain whole digit reels in textContent, not the
     // displayed number. Prefer the accessible count and never flatten reels.
-    const label = button.getAttribute("aria-label") || "";
-    const exact = /like|понрав|нравится|пользовател/i.test(label)
-      ? label.match(/\d[\d ,.  ]*\d|\d/)?.[0].trim() : null;
     const valid = (value) => value && value.replace(/\D/g, "").length <= 12 &&
-      /^\d[\d\s.,]*(?:[KMBkmb]|тыс\.?|млн\.?|млрд\.?)?$/.test(value);
+      /^\d[\d\s.,\u00a0\u202f]*(?:[KMBkmb]|тыс\.?|млн\.?|млрд\.?)?$/.test(value);
+    const label = button.getAttribute("aria-label") || "";
+    const exact = label ? label.match(/\d[\d ,.\u00a0\u202f]*(?:[KMBkmb]|тыс\.?|млн\.?|млрд\.?)?/)?.[0]?.trim() : null;
     if (valid(exact)) return exact;
     for (const counter of button.querySelectorAll("animated-rolling-number, yt-animated-rolling-number")) {
       const accessible = counter.getAttribute("aria-label")?.trim();
       if (valid(accessible)) return accessible;
     }
-    const copy = button.cloneNode(true);
-    copy.querySelectorAll('animated-rolling-number, yt-animated-rolling-number, [aria-hidden="true"]').forEach((node) => node.remove());
-    const text = copy.textContent.trim();
+    const parts = [];
+    const walk = (node) => {
+      for (const child of node.childNodes) {
+        if (child.nodeType === 3) {
+          parts.push(child.nodeValue || "");
+        } else if (child.nodeType === 1) {
+          const tag = child.tagName;
+          if (tag === "ANIMATED-ROLLING-NUMBER" || tag === "YT-ANIMATED-ROLLING-NUMBER" ||
+              child.getAttribute("aria-hidden") === "true" || child.hasAttribute("hidden")) {
+            continue;
+          }
+          walk(child);
+        }
+      }
+    };
+    walk(button);
+    const text = parts.join("").trim();
     return valid(text) ? text : "—";
   }
   return { read, reactionCount, get, refresh, extractPlayerData };

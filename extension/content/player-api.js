@@ -227,6 +227,7 @@ YTFP.playerApi = (() => {
   // сколько отходим назад, если не пошла.
   const LIVE_STALL_CHECK_MS = 2000;
   const LIVE_STALL_EXTRA_BACKOFF_SECONDS = 10;
+  let liveStallTimer = null;
 
   /**
    * Подстраховка на случай, если сегмента у края всё-таки не оказалось:
@@ -234,7 +235,13 @@ YTFP.playerApi = (() => {
    * есть. Одна попытка: дальше это уже не край эфира, а проблемы со связью.
    */
   function watchLiveStall(video, target) {
-    setTimeout(() => {
+    clearTimeout(liveStallTimer);
+    const startVideoId = getVideoId();
+    liveStallTimer = setTimeout(() => {
+      liveStallTimer = null;
+      if (!video.isConnected || !isLive(video) || isAdShowing(video) || getVideoId() !== startVideoId) {
+        return;
+      }
       // Пауза — осознанное действие пользователя, не зависание.
       if (video.paused || video.currentTime > target + 0.5) {
         return;

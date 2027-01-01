@@ -97,6 +97,7 @@ YTFP.pipExtras = (() => {
   /** Кнопка для панели окна: копирует youtu.be-ссылку на текущий момент. */
   function buildCopyLinkButton(pipDocument, { getVideo, isShorts }) {
     const button = pipDocument.createElement("button");
+    button.type = "button";
     button.className = "ytfp-btn";
     YTFP.tooltips.attach(button, t("copyLinkTooltip", "Copy link at current time"));
     button.appendChild(createIcon(pipDocument, "link"));
@@ -106,7 +107,9 @@ YTFP.pipExtras = (() => {
       button.replaceChildren(createIcon(pipDocument, iconName));
       clearTimeout(feedbackTimer);
       feedbackTimer = setTimeout(() => {
-        button.replaceChildren(createIcon(pipDocument, "link"));
+        if (button.isConnected) {
+          button.replaceChildren(createIcon(pipDocument, "link"));
+        }
       }, COPY_FEEDBACK_MS);
     }
 
@@ -122,7 +125,11 @@ YTFP.pipExtras = (() => {
         return;
       }
       // Клипборд окна PiP: same-origin, есть активация от клика.
-      const clipboard = pipDocument.defaultView.navigator.clipboard;
+      const clipboard = pipDocument.defaultView?.navigator?.clipboard;
+      if (!clipboard?.writeText) {
+        flashFeedback("cross");
+        return;
+      }
       clipboard.writeText(url).then(
         () => flashFeedback("check"),
         () => flashFeedback("cross")

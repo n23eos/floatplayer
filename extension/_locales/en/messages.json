@@ -594,7 +594,7 @@
     "message": "Current chapter"
   },
   "popupStateOpening": {
-    "message": "Opening the mini-window..."
+    "message": "Opening the mini-window…"
   },
   "popupActionError": {
     "message": "Couldn't update the mini-window. Try again."
@@ -603,7 +603,7 @@
     "message": "Try again"
   },
   "optLoading": {
-    "message": "Loading settings..."
+    "message": "Loading settings…"
   },
   "optRetry": {
     "message": "Try again"
@@ -642,10 +642,10 @@
     "message": "Retry"
   },
   "historyOpening": {
-    "message": "Opening video..."
+    "message": "Opening video…"
   },
   "historyLoading": {
-    "message": "Loading history..."
+    "message": "Loading history…"
   },
   "searchSubmit": {
     "message": "Search"
@@ -922,5 +922,8 @@
   },
   "playlistNavError": {
     "message": "Could not open video. Retry."
+  },
+  "popupStateClosing": {
+    "message": "Returning the video…"
   }
 }

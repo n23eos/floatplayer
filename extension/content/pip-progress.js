@@ -152,8 +152,8 @@ YTFP.pipProgress = (() => {
     return normalizeChapters(chapters);
   }
 
-  function rememberChapters(videoId, chapters) {
-    if (!videoId || chapters.length === 0) return chapters;
+  function rememberChapters(videoId, chapters, allowEmpty = false) {
+    if (!videoId || (!allowEmpty && chapters.length === 0)) return chapters;
     chapterCache.set(videoId, chapters);
     while (chapterCache.size > 20) chapterCache.delete(chapterCache.keys().next().value);
     return chapters;
@@ -207,7 +207,7 @@ YTFP.pipProgress = (() => {
         if (!response.ok) return [];
         const html = await response.text();
         if (html.length > 8000000) return [];
-        return rememberChapters(videoId, chaptersFromHtml(html, videoId));
+        return rememberChapters(videoId, chaptersFromHtml(html, videoId), true);
       } catch {
         return [];
       } finally {
@@ -242,25 +242,70 @@ YTFP.pipProgress = (() => {
     chaptersList.setAttribute("role", "region");
     chaptersList.setAttribute("aria-label", t("chapters", "Chapters"));
     chaptersToggle.setAttribute("aria-controls", chaptersList.id);
+    const win = pipDocument.defaultView;
+    function positionChaptersList() {
+      if (chaptersList.hidden || !win) return;
+      const anchor = chaptersUi.getBoundingClientRect();
+      const vw = win.innerWidth || pipDocument.documentElement.clientWidth || 360;
+      const vh = win.innerHeight || pipDocument.documentElement.clientHeight || 300;
+      const bottomOffset = anchor.height > 0 ? Math.max(24, vh - anchor.top + 8) : 56;
+      chaptersList.style.bottom = `${Math.min(vh - 80, bottomOffset)}px`;
+      chaptersList.style.top = `${Math.min(64, Math.max(12, vh - 220))}px`;
+      chaptersList.style.maxWidth = `${Math.max(180, vw - 24)}px`;
+    }
     function closeChaptersList(focusToggle = false) {
+      const wasOpen = !chaptersList.hidden;
       chaptersToggle.setAttribute("aria-expanded", "false");
       chaptersList.hidden = true;
-      if (focusToggle) chaptersToggle.focus();
+      if (focusToggle && wasOpen) chaptersToggle.focus();
     }
     chaptersToggle.addEventListener("click", () => {
       const expanded = chaptersToggle.getAttribute("aria-expanded") !== "true";
       chaptersToggle.setAttribute("aria-expanded", String(expanded));
       chaptersList.hidden = !expanded;
+      if (expanded) positionChaptersList();
     });
     function onChaptersKeydown(event) {
-      if (event.key === "Escape" && !chaptersList.hidden) closeChaptersList(true);
+      if (event.key === "Escape" && !chaptersList.hidden) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        closeChaptersList(true);
+      }
     }
-    function onChapterOutsideClick(event) {
-      if (!chaptersList.hidden && !chaptersUi.contains(event.target)) closeChaptersList();
+    let consumeOutsideClick = false;
+    function clearOutsideConsume() { consumeOutsideClick = false; }
+    function scheduleClearOutsideConsume() { if (consumeOutsideClick) setTimeout(clearOutsideConsume, 0); }
+    function onChapterOutside(event) {
+      if (chaptersList.hidden) {
+        if (event.type === "click" && consumeOutsideClick) {
+          consumeOutsideClick = false;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+        return;
+      }
+      const isOutside = !chaptersUi.contains(event.target) && !chaptersList.contains(event.target);
+      if (event.type === "pointerdown") consumeOutsideClick = isOutside;
+      if (isOutside || (event.type === "click" && consumeOutsideClick)) {
+        closeChaptersList();
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.type === "click") consumeOutsideClick = false;
+      }
     }
-    pipDocument.addEventListener("keydown", onChaptersKeydown);
-    pipDocument.addEventListener("click", onChapterOutsideClick);
-    chaptersUi.append(currentChapter, chaptersToggle, chaptersList);
+    function onDismissPopovers() { closeChaptersList(); }
+    pipDocument.addEventListener("keydown", onChaptersKeydown, true);
+    pipDocument.addEventListener("ytfp-dismiss-tool-popovers", onDismissPopovers);
+    if (win) {
+      win.addEventListener("pointerdown", onChapterOutside, true);
+      win.addEventListener("click", onChapterOutside, true);
+      win.addEventListener("pointerup", scheduleClearOutsideConsume, true);
+      win.addEventListener("pointercancel", clearOutsideConsume, true);
+      win.addEventListener("blur", clearOutsideConsume);
+      win.addEventListener("resize", positionChaptersList);
+    }
+    chaptersUi.append(currentChapter, chaptersToggle);
+    pipDocument.body.append(chaptersList);
 
     // Белая полоска рекламы (видна только во время рекламы).
     const adTrack = pipDocument.createElement("div");
@@ -298,9 +343,7 @@ YTFP.pipProgress = (() => {
     wrap.append(chaptersUi, adTrack, track, tooltip);
 
     function isAdShowing() {
-      const video = getVideo();
-      const playerRoot = video && video.closest("#movie_player");
-      return Boolean(playerRoot && playerRoot.classList.contains("ad-showing"));
+      return YTFP.playerApi.isAdShowing(getVideo());
     }
 
     /** Окно, которое рисует полоска: { start, end } или null. */
@@ -385,11 +428,15 @@ YTFP.pipProgress = (() => {
         return;
       }
       const width = bounds.end - bounds.start;
+      if (!(width > 0)) return;
       for (const segment of segments) {
+        const start = YTFP.utils.clamp(segment.start, bounds.start, bounds.end);
+        const end = YTFP.utils.clamp(segment.end, bounds.start, bounds.end);
+        if (end <= start) continue;
         const mark = pipDocument.createElement("div");
         mark.className = "ytfp-progress-seg";
-        mark.style.left = `${((segment.start - bounds.start) / width) * 100}%`;
-        mark.style.width = `${Math.max(((segment.end - segment.start) / width) * 100, 0.3)}%`;
+        mark.style.left = `${((start - bounds.start) / width) * 100}%`;
+        mark.style.width = `${Math.max(((end - start) / width) * 100, 0.3)}%`;
         segmentsLayer.appendChild(mark);
       }
     }
@@ -420,6 +467,7 @@ YTFP.pipProgress = (() => {
         .map((fraction) => ({ start: bounds.start + fraction * windowWidth, title: null }));
     }
 
+    let lastRenderedChapterKey = null;
     function renderCurrentChapter() {
       const video = getVideo();
       const belongsToCurrentVideo = chaptersVideoId === YTFP.playerApi.getVideoId();
@@ -428,6 +476,12 @@ YTFP.pipProgress = (() => {
         ? chapterAt(video.currentTime)
         : null;
       const title = active?.title || "";
+      const namedCount = chapters.filter((chapter) => chapter.title).length;
+      const stateKey = `${belongsToCurrentVideo}:${showingAd}:${active?.start ?? ""}:${title}:${namedCount}`;
+      if (stateKey === lastRenderedChapterKey) {
+        return;
+      }
+      lastRenderedChapterKey = stateKey;
       if (!belongsToCurrentVideo) {
         chapters = [];
         chaptersUi.hidden = true;
@@ -436,7 +490,7 @@ YTFP.pipProgress = (() => {
         tooltipTitle.textContent = "";
         tooltipTitle.style.display = "none";
       } else {
-        chaptersUi.hidden = showingAd || chapters.filter((chapter) => chapter.title).length < 2;
+        chaptersUi.hidden = showingAd || namedCount < 2;
         if (showingAd) closeChaptersList();
       }
       currentChapter.textContent = title;
@@ -460,6 +514,7 @@ YTFP.pipProgress = (() => {
     function renderChapterList() {
       const named = chapters.filter((chapter) => chapter.title);
       chaptersList.replaceChildren();
+      lastRenderedChapterKey = null;
       chaptersUi.hidden = named.length < 2;
       if (chaptersUi.hidden) {
         closeChaptersList();
@@ -547,6 +602,10 @@ YTFP.pipProgress = (() => {
         return;
       }
       const rect = track.getBoundingClientRect();
+      if (!(rect.width > 0)) {
+        tooltip.classList.remove("ytfp-progress-tooltip--visible");
+        return;
+      }
       const fraction = YTFP.utils.clamp((event.clientX - rect.left) / rect.width, 0, 1);
       const time = bounds.start + fraction * (bounds.end - bounds.start);
       const chapter = chaptersVideoId === YTFP.playerApi.getVideoId()
@@ -566,7 +625,7 @@ YTFP.pipProgress = (() => {
       const maxLeft = rect.width - half - 4;
       const left = maxLeft < minLeft
         ? rect.width / 2
-        : YTFP.utils.clamp(event.clientX, minLeft, maxLeft);
+        : YTFP.utils.clamp(event.clientX - rect.left, minLeft, maxLeft);
       tooltip.style.left = `${left}px`;
       tooltip.classList.add("ytfp-progress-tooltip--visible");
     }
@@ -589,6 +648,9 @@ YTFP.pipProgress = (() => {
         return;
       }
       const rect = track.getBoundingClientRect();
+      if (!(rect.width > 0)) {
+        return;
+      }
       const fraction = YTFP.utils.clamp((clientX - rect.left) / rect.width, 0, 1);
       video.currentTime = bounds.start + fraction * (bounds.end - bounds.start);
       renderFill();
@@ -619,7 +681,11 @@ YTFP.pipProgress = (() => {
       if (event.key === "Home") {
         video.currentTime = bounds.start;
       } else if (event.key === "End") {
-        video.currentTime = bounds.end;
+        if (YTFP.playerApi.isLive(video)) {
+          YTFP.playerApi.seekToLive(video);
+        } else {
+          video.currentTime = bounds.end;
+        }
       } else {
         video.currentTime = YTFP.utils.clamp(
           video.currentTime + direction * KEYBOARD_SEEK_STEP_SECONDS,
@@ -633,11 +699,13 @@ YTFP.pipProgress = (() => {
     // Клик + перетаскивание по полоске.
     let dragging = false;
     function onPointerDown(event) {
-      if (isAdShowing() || !range()) {
+      if (event.button !== 0 || isAdShowing() || !range()) {
         return;
       }
+      try {
+        track.setPointerCapture(event.pointerId);
+      } catch {}
       dragging = true;
-      track.setPointerCapture(event.pointerId);
       seekToClientX(event.clientX);
     }
     function onPointerMove(event) {
@@ -685,7 +753,7 @@ YTFP.pipProgress = (() => {
       renderChapters();
     }
 
-    const playerRoot = getVideo()?.closest("#movie_player, #shorts-player");
+    const playerRoot = getVideo()?.closest("#movie_player, #shorts-player") || YTFP.pip?.getMovedPlayer?.();
     const Observer = playerRoot?.ownerDocument?.defaultView?.MutationObserver;
     const videoObserver = Observer ? new Observer(syncVideoBinding) : null;
     // Реклама меняет класс самого player root без media-события. Отдельный
@@ -716,11 +784,21 @@ YTFP.pipProgress = (() => {
 
     function cleanup() {
       disposed = true;
+      pendingChapters?.controller.abort();
       clearInterval(segmentsTimer);
       videoObserver?.disconnect();
       playerStateObserver?.disconnect();
-      pipDocument.removeEventListener("keydown", onChaptersKeydown);
-      pipDocument.removeEventListener("click", onChapterOutsideClick);
+      pipDocument.removeEventListener("keydown", onChaptersKeydown, true);
+      pipDocument.removeEventListener("ytfp-dismiss-tool-popovers", onDismissPopovers);
+      if (win) {
+        win.removeEventListener("pointerdown", onChapterOutside, true);
+        win.removeEventListener("click", onChapterOutside, true);
+        win.removeEventListener("pointerup", scheduleClearOutsideConsume, true);
+        win.removeEventListener("pointercancel", clearOutsideConsume, true);
+        win.removeEventListener("blur", clearOutsideConsume);
+        win.removeEventListener("resize", positionChaptersList);
+      }
+      chaptersList.remove();
       document.removeEventListener("ytfp-segments-changed", refreshData);
       document.removeEventListener("yt-navigate-finish", refreshData);
       if (boundVideo) {

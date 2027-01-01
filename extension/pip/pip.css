@@ -1,5 +1,5 @@
 /* Стили документа PiP-окна. Плеер YouTube занимает всё окно,
-   наша панель — тонкая полоса сверху (низ занят родными контролами YouTube). */
+   наши контролы живут поверх видео (название сверху, панель и прогресс внизу). */
 
 /* Единая шкала оформления мини-окна: цвета, скругления, размытие и тайминги
    задаются здесь, а правила ниже только ссылаются на них. Так панель,
@@ -238,23 +238,8 @@ body:hover .ytfp-title--compact {
   flex-wrap: wrap;
 }
 
-/* В узком окне боковым половинам разрешено сжиматься: на обычном видео
-   им запрещено (иначе правая половина уезжала на вторую строку), но здесь
-   ширины не хватает всегда, и без этого панель вылезала за края окна. */
-.ytfp-bottom--narrow .ytfp-row--main > :first-child,
-.ytfp-bottom--narrow .ytfp-row--main > :last-child {
-  min-width: 0;
-}
-
-/* Размеры кнопок воспроизведения заданы переменными выше — крупнее общих
-   «узких»: место освободилось после ±30, а промахнуться по ним обиднее
-   всего. Здесь остаётся только запрет сжатия. */
 .ytfp-bottom--narrow .ytfp-nav-btn {
   flex: none;
-}
-
-.ytfp-bottom--narrow .ytfp-speed input[type="range"] {
-  width: 52px;
 }
 
 .ytfp-bottom--narrow .ytfp-boost input[type="range"] {
@@ -263,10 +248,6 @@ body:hover .ytfp-title--compact {
 
 .ytfp-bottom--narrow .ytfp-boost span {
   min-width: 28px;
-}
-
-.ytfp-bottom--narrow .ytfp-speed-label {
-  min-width: 24px;
 }
 
 .ytfp-bottom--narrow .ytfp-sleep-countdown {
@@ -485,19 +466,6 @@ body.ytfp-night--deep video.html5-main-video {
   margin-top: calc(
     (var(--ytfp-range-track) - var(--ytfp-range-thumb)) * var(--ytfp-cap-scale) / 2
   );
-}
-
-.ytfp-speed-label {
-  cursor: pointer;
-  min-width: 32px;
-  text-align: center;
-  color: var(--ytfp-text);
-  border-radius: var(--ytfp-radius-sm);
-  padding: 4px 2px;
-}
-
-.ytfp-speed-label:hover {
-  background: var(--ytfp-hover);
 }
 
 .ytfp-boost span {
@@ -808,104 +776,6 @@ body.ytfp-sleeping:not(.ytfp-peek) .ytfp-bottom:focus-within {
   gap: 2px;
 }
 
-/* Капсула шортсов — отдельной плашкой над панелью: оценки по краям,
-   автопереход по ленте посередине. В узком вертикальном окне угол слева
-   занят ползунками и навигацией, поэтому оценки живут здесь.
-
-   Лежит внутри .ytfp-bottom, но позиционируется от неё: bottom: 100%
-   ставит капсулу ровно над панелью независимо от того, во сколько строк
-   панель перенеслась. Заодно она прячется и всплывает вместе с панелью. */
-.ytfp-shorts-bar {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: max-content;
-  padding: 5px 10px;
-  border-radius: 26px;
-  background: var(--ytfp-panel-bg);
-  backdrop-filter: var(--ytfp-panel-blur);
-  -webkit-backdrop-filter: var(--ytfp-panel-blur);
-}
-
-/* Обе кнопки капсулы крупнее панельных: их нажимают чаще всего, а места
-   в капсуле хватает — их всего две. Своей подложки нет, она есть у самой
-   капсулы, и кружок на кружке выглядел бы грязно. */
-.ytfp-shorts-bar .ytfp-reaction,
-.ytfp-shorts-bar .ytfp-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 50%;
-  background: transparent;
-}
-
-.ytfp-shorts-bar .ytfp-reaction:hover,
-.ytfp-shorts-bar .ytfp-btn:hover {
-  background: var(--ytfp-hover);
-}
-
-/* Включённый автопереход остаётся красным: правило прозрачного фона выше
-   перебивает .ytfp-btn--active по весу селектора, поэтому цвет возвращаем. */
-.ytfp-shorts-bar .ytfp-btn--active {
-  background: var(--ytfp-accent);
-}
-
-.ytfp-shorts-bar .ytfp-btn--active:hover {
-  background: var(--ytfp-accent-hover);
-}
-
-.ytfp-shorts-bar .ytfp-reaction svg,
-.ytfp-shorts-bar .ytfp-btn svg {
-  width: 24px;
-  height: 24px;
-}
-
-/* Поле поиска шортсов по слову — своя капсула над капсулой кнопок.
-   Позиционируется от неё же, поэтому не зависит от переносов панели. */
-.ytfp-shorts-search {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%);
-  padding: 6px 10px;
-  border-radius: 18px;
-  background: var(--ytfp-panel-bg);
-  backdrop-filter: var(--ytfp-panel-blur);
-  -webkit-backdrop-filter: var(--ytfp-panel-blur);
-}
-
-.ytfp-shorts-search[hidden] {
-  display: none;
-}
-
-.ytfp-shorts-search input {
-  width: 160px;
-  padding: 4px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--ytfp-text);
-  font-family: var(--ytfp-font);
-  font-size: 12px;
-  outline: none;
-}
-
-.ytfp-shorts-search input:focus {
-  border-color: rgba(255, 255, 255, 0.5);
-}
-
-/* Пустая выдача или сбой сети. */
-.ytfp-shorts-search input.ytfp-shorts-search--empty {
-  border-color: var(--ytfp-accent);
-}
-
 /* Ряд воспроизведения — центр первой строки. */
 .ytfp-nav {
   display: flex;
@@ -950,10 +820,6 @@ body.ytfp-sleeping:not(.ytfp-peek) .ytfp-bottom:focus-within {
 
   .ytfp-boost span {
     min-width: 28px;
-  }
-
-  .ytfp-speed-label {
-    min-width: 24px;
   }
 
   .ytfp-select {
@@ -1106,8 +972,14 @@ body.ytfp-sleeping:not(.ytfp-peek) .ytfp-bottom:focus-within {
   app-region: no-drag;
 }
 
-body:hover .ytfp-related-toggle {
+body:hover .ytfp-related-toggle,
+.ytfp-related-toggle:focus-visible {
   opacity: 1;
+}
+
+.ytfp-related-toggle:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
 }
 
 .ytfp-related-toggle:hover {
@@ -1283,9 +1155,16 @@ body:hover .ytfp-related-toggle {
   transition: opacity var(--ytfp-anim);
 }
 
-body:hover .ytfp-reactions--compact {
+body:hover .ytfp-reactions--compact,
+.ytfp-reactions--compact:focus-within {
   opacity: 1;
   pointer-events: auto;
+}
+
+.ytfp-reaction:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  opacity: 1;
 }
 
 /* Пары на странице нет (например, у шортса нет «не нравится») — кнопки нет. */
@@ -1574,13 +1453,12 @@ body.ytfp-chat-open .ytfp-related-panel {
 .ytfp-tool-slot > *, .ytfp-size-controls, .ytfp-caption-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ytfp-pinned-tools { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-height: 24vh; overflow: auto; }
 .ytfp-more-panel .ytfp-btn { min-height: 28px; }
-.ytfp-bottom:focus-within, .ytfp-bottom:has(.ytfp-more[open]) { opacity: 1 !important; pointer-events: auto !important; }
+.ytfp-bottom:has(.ytfp-more[open]),
+.ytfp-bottom:has(input:focus) { opacity: 1 !important; pointer-events: auto !important; }
 .ytfp-search-controls { display: flex; align-items: center; gap: 5px; }
 .ytfp-search-controls form { position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; background: #18181b; border-radius: 10px; padding: 8px; display: flex; gap: 4px; }
 .ytfp-search-controls input { min-width: 0; width: 100%; background: #27272a; color: white; border: 1px solid #777; border-radius: 5px; padding: 6px; }
 .ytfp-search-controls [role="status"] { max-width: 120px; white-space: normal; font-size: 11px; }
-.ytfp-speed-label { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 2px; }
-.ytfp-related-title { color: inherit; background: none; border: 0; text-align: left; font: inherit; cursor: pointer; }
 .ytfp-bottom :focus-visible { outline: 2px solid white; outline-offset: 2px; }
 .ytfp-bottom [hidden] { display: none !important; }
 
@@ -1635,10 +1513,21 @@ body:not(:hover) .ytfp-bottom--narrow.ytfp-bottom--compact { opacity:0; pointer-
 .ytfp-bottom--narrow .ytfp-row--shorts-volume { justify-content:center; }
 .ytfp-bottom--narrow .ytfp-row--shorts-volume .ytfp-boost { width:100%; min-width:0; }
 .ytfp-bottom--narrow .ytfp-boost input[type=range] { flex:1; width:0; min-width:40px; }
-.ytfp-bottom--narrow .ytfp-row--shorts-tools { display:flex; justify-content:space-between; }
+.ytfp-bottom--narrow .ytfp-row--shorts-tools { display:flex; justify-content:space-between; gap:4px; }
 .ytfp-bottom--narrow .ytfp-row--shorts-tools > * { min-width:0; flex:0 1 auto; }
 .ytfp-bottom--narrow .ytfp-row--shorts-tools button,
 .ytfp-bottom--narrow .ytfp-row--shorts-tools summary { min-height:36px; padding:7px; box-sizing:border-box; }
+.ytfp-bottom--narrow .ytfp-row--shorts-tools .ytfp-reaction {
+  height: 36px;
+  min-width: 34px;
+  padding: 2px 5px;
+  gap: 1px;
+  border-radius: 10px;
+  flex-direction: column;
+  opacity: 0.9;
+}
+.ytfp-bottom--narrow .ytfp-row--shorts-tools .ytfp-reaction svg { width: 15px; height: 15px; }
+.ytfp-bottom--narrow .ytfp-row--shorts-tools .ytfp-reaction-count { font-size: 9px; line-height: 10px; }
 .ytfp-bottom--narrow .ytfp-pinned-tools { flex-wrap:wrap; max-width:100%; }
 
 /* Компактный Document PiP: без зависания фокуса после клика. */
@@ -1650,20 +1539,19 @@ body[data-compact=true].ytfp-ui-hidden .ytfp-progress-wrap {
 }
 body[data-compact=true]:not(.ytfp-ui-hidden) .ytfp-bottom:focus-within { opacity:1; pointer-events:auto; }
 
-.ytfp-chapters-ui { position:fixed; left:12px; right:12px; bottom:12px; display:flex; align-items:center; gap:8px; color:var(--ytfp-text); font:12px var(--ytfp-font); pointer-events:auto; z-index:10003; }
+.ytfp-chapters-ui { position:fixed; left:auto; right:12px; bottom:12px; width:max-content; max-width:min(320px,65vw); display:flex; align-items:center; gap:6px; color:var(--ytfp-text); font:12px var(--ytfp-font); pointer-events:auto; z-index:10003; }
+body:has(.ytfp-reactions .ytfp-reaction:not([hidden])) .ytfp-chapters-ui { max-width:min(320px,calc(100vw - 136px)); }
 .ytfp-chapters-ui[hidden], .ytfp-chapters-list[hidden] { display:none !important; }
-.ytfp-current-chapter { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:var(--ytfp-panel-bg); padding:6px 8px; border-radius:8px; }
+.ytfp-current-chapter { flex:1; min-width:0; max-width:220px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:var(--ytfp-panel-bg); padding:6px 8px; border-radius:8px; }
 .ytfp-chapters-toggle { flex:none; border:1px solid #ffffff30; border-radius:8px; padding:6px 9px; background:#202024; color:#fff; font:inherit; cursor:pointer; }
-.ytfp-chapters-list { position:fixed; inset:64px 12px 24px; overflow:auto; border-radius:12px; padding:8px; background:#17171bf5; box-shadow:0 8px 24px #0008; z-index:10020; }
-.ytfp-chapter-button { display:block; width:100%; padding:10px; color:#eee; font:13px var(--ytfp-font); text-align:left; background:transparent; border:0; border-radius:6px; cursor:pointer; }
+.ytfp-chapters-list { position:fixed; right:12px; left:auto; top:64px; bottom:56px; width:min(320px,calc(100vw - 24px)); overflow:auto; overscroll-behavior:contain; border-radius:12px; padding:8px; background:rgba(23,23,27,.96); box-shadow:0 8px 24px #0008; z-index:10025; box-sizing:border-box; -webkit-app-region:no-drag; app-region:no-drag; }
+.ytfp-chapter-button { display:block; width:100%; padding:10px; color:var(--ytfp-text); font:13px var(--ytfp-font); text-align:left; background:transparent; border:0; border-radius:6px; cursor:pointer; }
 .ytfp-chapter-button:hover, .ytfp-chapter-button--current { background:#ffffff20; }
-.ytfp-chapters-ui button:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+.ytfp-chapters-ui button:focus-visible, .ytfp-chapters-list :focus-visible { outline:2px solid #fff; outline-offset:1px; }
 body[data-compact=true].ytfp-ui-hidden .ytfp-chapters-ui { opacity:0; pointer-events:none; }
 
 body[data-compact=true]:not(.ytfp-ui-hidden) .ytfp-bottom--compact,
 body[data-compact=true]:not(.ytfp-ui-hidden) .ytfp-title--compact { opacity:1; pointer-events:auto; }
-.ytfp-chapters-ui { left:auto; right:12px; width:max-content; max-width:min(320px,65vw); gap:6px; }
-.ytfp-current-chapter { max-width:220px; }
 
 /* Compact tools keep the existing colors and surface shapes. */
 .ytfp-more-panel.ytfp-surface-menu { width:min(360px,calc(100vw - 16px)); max-width:calc(100vw - 16px); padding:10px; }
@@ -2091,8 +1979,56 @@ body.ytfp-related-open .ytfp-time-badge {
   background: rgba(204, 0, 0, 0.32);
 }
 
+.ytfp-related-panel :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.ytfp-related-status {
+  padding: 6px 8px;
+  color: #ffb0b0;
+  font-family: var(--ytfp-font);
+  font-size: 11px;
+}
+
+.ytfp-comments-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
 @media (hover: none) {
   .ytfp-card-actions {
     opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ytfp-btn--live-edge .ytfp-live-dot {
+    animation: none;
+  }
+  .ytfp-title,
+  .ytfp-bottom,
+  .ytfp-btn,
+  .ytfp-nav-btn,
+  .ytfp-tip,
+  .ytfp-progress,
+  .ytfp-progress-tooltip,
+  .ytfp-center-badge,
+  .ytfp-seek-indicator,
+  .ytfp-related-toggle,
+  .ytfp-related-panel,
+  .ytfp-chat-toggle,
+  .ytfp-chat-panel,
+  .ytfp-reaction,
+  .ytfp-reactions--compact,
+  .ytfp-wheel-volume,
+  .ytfp-time-badge,
+  .ytfp-side-tab,
+  .ytfp-card-actions,
+  .ytfp-card-action {
+    transition: none;
   }
 }

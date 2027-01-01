@@ -17,6 +17,9 @@ YTFP.playlists = (() => {
   let error = false;
   let failedIndex = null;
   let pageVideoBinding = null;
+  let sessionGen = 0;
+  let navAbort = null;
+  let detourVideoId = null;
   const listeners = new Set();
 
   function t(key, fallback) {
@@ -92,12 +95,18 @@ YTFP.playlists = (() => {
 
   function stop() {
     const wasActive = activePlaylistId !== null || error;
+    sessionGen += 1;
+    if (navAbort) {
+      navAbort.abort();
+      navAbort = null;
+    }
     activePlaylistId = null;
     activePlaylistName = "";
     order = [];
     currentIndex = -1;
     busy = false;
     navigating = false;
+    detourVideoId = null;
     error = false;
     failedIndex = null;
     detachPageVideo();
@@ -108,17 +117,42 @@ YTFP.playlists = (() => {
     if (!isEnabled() || targetIndex < 0 || targetIndex >= order.length) return false;
     const videoId = order[targetIndex];
     if (!videoId) return false;
+    if (YTFP.playerApi.isWatchPage() && YTFP.playerApi.getVideoId() === videoId) {
+      const video = YTFP.playerApi.getVideo();
+      if (video) {
+        video.currentTime = 0;
+        video.play().catch(() => {});
+      }
+      currentIndex = targetIndex;
+      detourVideoId = null;
+      error = false;
+      failedIndex = null;
+      emit();
+      return true;
+    }
+    const gen = sessionGen;
+    if (navAbort) navAbort.abort();
+    const controller = new AbortController();
+    navAbort = controller;
     busy = true;
     navigating = true;
+    detourVideoId = null;
     error = false;
     failedIndex = null;
     emit();
     let ok = false;
     try {
-      ok = await YTFP.navigation.go(videoId);
+      ok = await Promise.race([
+        YTFP.navigation.go(videoId),
+        new Promise((resolve) => {
+          controller.signal.addEventListener("abort", () => resolve(false), { once: true });
+        })
+      ]);
     } catch {
       ok = false;
     }
+    if (navAbort === controller) navAbort = null;
+    if (gen !== sessionGen || !isEnabled()) return false;
     busy = false;
     navigating = false;
     if (ok) {
@@ -135,8 +169,13 @@ YTFP.playlists = (() => {
 
   async function start(playlistId, startVideoId = null) {
     if (!isEnabled()) return false;
+    const gen = ++sessionGen;
+    if (navAbort) {
+      navAbort.abort();
+      navAbort = null;
+    }
     const playlist = await YTFP.playlistsStore.get(playlistId);
-    if (!playlist || playlist.items.length === 0) return false;
+    if (gen !== sessionGen || !isEnabled() || !playlist || playlist.items.length === 0) return false;
     const ids = playlist.items.map((item) => item.videoId);
     const chosenStart = startVideoId && ids.includes(startVideoId) ? startVideoId : ids[0];
     order = shuffle ? shuffleIds(ids, chosenStart) : ids;
@@ -144,10 +183,12 @@ YTFP.playlists = (() => {
     activePlaylistId = playlist.id;
     activePlaylistName = playlist.name;
     currentIndex = targetIndex;
+    detourVideoId = null;
     error = false;
     failedIndex = null;
     attachPageVideo();
     await YTFP.playlistsStore.setSelectedId(playlist.id).catch(() => {});
+    if (gen !== sessionGen || !isEnabled() || activePlaylistId !== playlist.id) return false;
 
     const currentPageId = YTFP.playerApi.getVideoId();
     if (YTFP.playerApi.isWatchPage() && currentPageId === order[targetIndex]) {
@@ -214,7 +255,10 @@ YTFP.playlists = (() => {
   async function toggleShuffle() {
     shuffle = !shuffle;
     if (isActive()) {
-      const playlist = await YTFP.playlistsStore.get(activePlaylistId).catch(() => null);
+      const gen = sessionGen;
+      const playlistId = activePlaylistId;
+      const playlist = await YTFP.playlistsStore.get(playlistId).catch(() => null);
+      if (gen !== sessionGen || !isActive() || activePlaylistId !== playlistId) return shuffle;
       if (playlist && playlist.items.length > 0) {
         const currentId = order[currentIndex] || null;
         const ids = playlist.items.map((item) => item.videoId);
@@ -250,8 +294,11 @@ YTFP.playlists = (() => {
 
   async function syncActiveFromStorage() {
     if (activePlaylistId) {
+      const gen = sessionGen;
+      const playlistId = activePlaylistId;
       try {
-        const playlist = await YTFP.playlistsStore.get(activePlaylistId);
+        const playlist = await YTFP.playlistsStore.get(playlistId);
+        if (gen !== sessionGen || activePlaylistId !== playlistId) return;
         if (!playlist || playlist.items.length === 0) {
           stop();
           return;
@@ -302,6 +349,11 @@ YTFP.playlists = (() => {
       return;
     }
     const videoId = YTFP.playerApi.getVideoId();
+    if (YTFP.watchQueue?.isNavigating?.() || (detourVideoId && videoId === detourVideoId)) {
+      detourVideoId = videoId;
+      return;
+    }
+    detourVideoId = null;
     const index = videoId ? order.indexOf(videoId) : -1;
     if (index >= 0) {
       currentIndex = index;
@@ -313,6 +365,10 @@ YTFP.playlists = (() => {
       stop();
     }
   });
+
+  function setDetour(videoId) {
+    detourVideoId = videoId || null;
+  }
 
   return {
     isEnabled,
@@ -328,6 +384,7 @@ YTFP.playlists = (() => {
     toggleShuffle,
     quickAdd,
     addCurrentVideo,
+    setDetour,
     onChange: (fn) => listeners.add(fn),
     offChange: (fn) => listeners.delete(fn)
   };

@@ -26,6 +26,17 @@
   if (location.pathname.startsWith('/shorts/')) {
     document.querySelector('#movie_player').id = 'shorts-player';
     document.querySelector('#player-container').style.cssText = 'width:360px;height:640px;position:relative';
+    const watchMeta = document.querySelector('ytd-watch-metadata');
+    const like = watchMeta?.querySelector('like-button-view-model');
+    if (like) {
+      const reel = document.createElement('ytd-reel-video-renderer');
+      reel.setAttribute('is-active', '');
+      const bar = document.createElement('reel-action-bar-view-model');
+      bar.appendChild(like);
+      reel.appendChild(bar);
+      document.body.appendChild(reel);
+      watchMeta.hidden = true;
+    }
   }
   document.querySelector('#fixture-theater').onclick = () => { document.querySelector('#player-container').style.width = '100%'; };
   document.querySelector('#fixture-fullscreen').onclick = () => document.querySelector('#player-container').requestFullscreen().catch(error => { document.querySelector('#status').textContent = `Fullscreen unavailable: ${error.message}`; });

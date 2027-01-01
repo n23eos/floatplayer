@@ -33,13 +33,17 @@ YTFP.SELECTORS = {
   watchFlexy: "ytd-watch-flexy[video-id]",
   // Кнопка «нравится» на самой странице: плеер уезжает в PiP-окно, а она
   // остаётся в разметке страницы, поэтому нажимаем именно её.
-  //
-  // Порядок важен: сначала активный шортс (в ленте одновременно живёт
-  // несколько шортсов, лайкнуть нужно видимый), потом обычная страница
-  // просмотра, в конце — разметка старого UI как запасной вариант.
-  likeButtons: [
+  // Разделено по типу страницы, чтобы скрытый контейнер ytd-shorts после SPA-перехода
+  // на /watch не перехватывал клик.
+  shortsLikeButtons: [
     "ytd-reel-video-renderer[is-active] like-button-view-model button",
-    "reel-action-bar-view-model like-button-view-model button",
+    "reel-action-bar-view-model like-button-view-model button"
+  ],
+  shortsDislikeButtons: [
+    "ytd-reel-video-renderer[is-active] dislike-button-view-model button",
+    "reel-action-bar-view-model dislike-button-view-model button"
+  ],
+  likeButtons: [
     "ytd-watch-metadata like-button-view-model button",
     "#top-level-buttons-computed like-button-view-model button",
     "segmented-like-dislike-button-view-model like-button-view-model button",
@@ -48,8 +52,6 @@ YTFP.SELECTORS = {
   // «Не нравится» — та же логика. На шортсах этой кнопки в разметке может
   // не быть вовсе; тогда в окне она просто не показывается.
   dislikeButtons: [
-    "ytd-reel-video-renderer[is-active] dislike-button-view-model button",
-    "reel-action-bar-view-model dislike-button-view-model button",
     "ytd-watch-metadata dislike-button-view-model button",
     "#top-level-buttons-computed dislike-button-view-model button",
     "segmented-like-dislike-button-view-model dislike-button-view-model button",

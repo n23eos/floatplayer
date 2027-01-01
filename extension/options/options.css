@@ -310,7 +310,7 @@ fieldset.row {
 
 .hint {
   color: var(--text-dim);
-  margin: 20px 4px 0;
+  margin: 20px 4px 16px;
   line-height: 1.5;
 }
 
@@ -323,6 +323,7 @@ fieldset.row {
 
 .footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   margin: 24px 4px 0;
@@ -334,11 +335,17 @@ fieldset.row {
 .footer a {
   color: inherit;
   text-decoration: none;
+  border-radius: 4px;
 }
 
 .footer a:hover {
   color: var(--text);
   text-decoration: underline;
+}
+
+.footer a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Ссылка на форму отчёта об ошибке: главное действие подвала, поэтому
@@ -386,11 +393,12 @@ fieldset.row {
 
 /* Плашка об ошибке: та же форма, но красная, и без зелёной галочки —
    иначе сообщение о неудаче выглядело бы как успешное сохранение. */
-.toast--error {
+.toast.toast--error {
   background: #8b1a1a;
+  color: #fff;
 }
 
-.toast--error svg {
+.toast.toast--error svg {
   display: none;
 }
 
@@ -409,7 +417,10 @@ fieldset.row {
   .toggle,
   .toggle::after,
   .toast,
-  .row select {
+  .row select,
+  .chip,
+  .footer-report,
+  .action-btn {
     transition: none;
   }
 }
@@ -432,13 +443,20 @@ fieldset.row {
     color: #0f0f0f;
   }
 
+  .toast.toast--error {
+    background: #8b1a1a;
+    color: #fff;
+  }
+
   .toast svg {
     color: #0a7a2f;
   }
-}
 
-/* Keep the footer usable below the companion banner on narrow screens. */
-.footer { flex-wrap: wrap; }
+  .pawplay-promo { background: linear-gradient(120deg, #1c352a, #34311f); color: #ecf5e9; border-color: #54795d; }
+  .pawplay-promo__cta { background: #b7e0bd; color: #173725; }
+  .pawplay-promo:hover .pawplay-promo__cta { background: #d1eed1; }
+  .pawplay-promo:focus-visible { outline-color: #b7e0bd; }
+}
 
 /* Companion extension banner. */
 .pawplay-promo {
@@ -469,14 +487,13 @@ fieldset.row {
 .action-btn:hover:not(:disabled) { border-color: var(--track); background: var(--chip-bg); }
 .action-btn:disabled { opacity: 0.45; cursor: default; }
 .action-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#clearShortsHistory { margin-bottom: 12px; }
+#channelProfiles .row > span { min-width: 0; overflow-wrap: anywhere; }
+#channelProfiles .action-btn { margin-left: auto; flex: none; }
+#localDataStatus { margin: 8px 0; color: var(--text-dim); font-size: 13px; }
+#localDataStatus:empty { display: none; }
 @media (max-width: 420px) {
   .pawplay-promo { grid-template-columns: 48px minmax(0, 1fr); gap: 14px; padding: 18px; }
   .pawplay-promo__icon { width: 48px; height: 48px; }
   .pawplay-promo__cta { grid-column: 1 / -1; }
-}
-@media (prefers-color-scheme: dark) {
-  .pawplay-promo { background: linear-gradient(120deg, #1c352a, #34311f); color: #ecf5e9; border-color: #54795d; }
-  .pawplay-promo__cta { background: #b7e0bd; color: #173725; }
-  .pawplay-promo:hover .pawplay-promo__cta { background: #d1eed1; }
-  .pawplay-promo:focus-visible { outline-color: #b7e0bd; }
 }

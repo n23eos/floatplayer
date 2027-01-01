@@ -1,9 +1,26 @@
 "use strict";
 var YTFP = globalThis.YTFP || (globalThis.YTFP = {});
 YTFP.watchQueue = (() => {
-  let items = [], storageKey = null, error = false, busy = false, loaded = false;
+  let items = [], storageKey = null, error = false, busy = false, loaded = false, navigating = false;
   const listeners = new Set();
   const emit = () => { for (const fn of listeners) fn({ items: [...items], error, busy }); };
+  async function goToVideo(videoId) {
+    if (YTFP.playerApi?.isWatchPage?.() && YTFP.playerApi.getVideoId?.() === videoId) {
+      const video = YTFP.playerApi.getVideo?.();
+      if (video) {
+        video.currentTime = 0;
+        video.play().catch(() => {});
+      }
+      return true;
+    }
+    navigating = true;
+    YTFP.playlists?.setDetour?.(videoId);
+    try {
+      return await YTFP.navigation.go(videoId);
+    } finally {
+      navigating = false;
+    }
+  }
   // Каждая вкладка имеет независимую очередь; tabId стабилен при reload.
   async function restore() {
     try {
@@ -63,7 +80,7 @@ YTFP.watchQueue = (() => {
     const entry = items.find(item => item.videoId === videoId);
     if (!entry) return false;
     busy = true; error = false; emit();
-    const ok = await YTFP.navigation.go(entry.videoId);
+    const ok = await goToVideo(entry.videoId);
     if (ok) items = items.filter(item => item.videoId !== entry.videoId);
     busy = false;
     if (ok) await save(); else { error = true; emit(); }
@@ -76,7 +93,7 @@ YTFP.watchQueue = (() => {
     if (!items.length) return false;
     busy = true; error = false; emit();
     const first = items[0];
-    const ok = await YTFP.navigation.go(first.videoId);
+    const ok = await goToVideo(first.videoId);
     if (ok) items = items.filter(item => item.videoId !== first.videoId);
     busy = false;
     if (ok) await save(); else { error = true; emit(); }
@@ -85,6 +102,7 @@ YTFP.watchQueue = (() => {
   }
   async function retry() { await ready; if (!loaded) await restore(); else await save(); }
   return { ready, add, remove, clear, move, playItem, playNext, retry,
+    isNavigating: () => navigating,
     get: () => ({ items: [...items], error, busy }),
     onChange: fn => listeners.add(fn), offChange: fn => listeners.delete(fn) };
 })();

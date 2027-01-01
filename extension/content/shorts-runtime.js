@@ -37,15 +37,17 @@ YTFP.shortsRuntime = (() => {
   }
   async function recordConfirmed() {
     const currentId = getId();
-    if (confirmedId !== currentId) return;
+    if (!currentId || currentId === lastVisit || !YTFP.settings.get().shortsHistory || confirmedId !== currentId || !video) return;
     const metaId = document.querySelector('meta[itemprop="videoId"], meta[itemprop="identifier"]')?.content;
-    if (metaId && metaId !== currentId && !YTFP.videoMetadata.get(document,currentId)) return;
-    if (!currentId || currentId === lastVisit || !YTFP.settings.get().shortsHistory) return;
+    if (metaId && metaId !== currentId && !YTFP.videoMetadata.get(document, currentId)) return;
     // Called on confirmed route events, never for neighbouring/preloaded players.
-    if (!video) return;
-    lastVisit = currentId;
-    try { await YTFP.localRecords.recordVisit({ id:currentId, title:YTFP.utils.videoTitleFromPageTitle(document.title), at:Date.now() }); }
-    catch { status = YTFP.surfaceControls.t('historySaveError','Could not save history'); emit(); }
+    try {
+      await YTFP.localRecords.recordVisit({ id: currentId, title: YTFP.utils.videoTitleFromPageTitle(document.title), at: Date.now() });
+      lastVisit = currentId;
+    } catch {
+      status = YTFP.surfaceControls.t('historySaveError', 'Could not save history');
+      emit();
+    }
   }
   async function confirmed() { confirmedId = getId(); sync(); await recordConfirmed(); }
   async function revisit(targetId) {

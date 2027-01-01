@@ -43,6 +43,7 @@ YTFP.surfaceControls = (() => {
       if (bound !== video) { bound?.removeEventListener('ratechange', sync); bound = video; bound?.addEventListener('ratechange', sync); }
       const rate = video?.playbackRate || 1;
       ui.summary.textContent = `${rate}×`;
+      ui.summary.setAttribute('aria-label', `${t('speedTooltip', 'Playback speed')}: ${rate}×`);
       const step = YTFP.settings.get().speedStep;
       const bounds = YTFP.utils.speedSliderRange(YTFP.SPEED_MIN, YTFP.SPEED_MAX, step);
       range.min = String(bounds.min); range.max = String(bounds.max); range.step = String(step); range.value = String(rate);
@@ -64,6 +65,7 @@ YTFP.surfaceControls = (() => {
       if (bound !== video) { bound?.removeEventListener('volumechange', sync); bound = video; bound?.addEventListener('volumechange', sync); }
       range.max = String(YTFP.settings.get().volumeBoostMax); range.value = String(YTFP.audioBoost.getBoostPercent(video));
       ui.summary.textContent = `${range.value}%`;
+      ui.summary.setAttribute('aria-label', `${t('boostTooltip', 'Volume')}: ${range.value}%`);
     }
     YTFP.settings.onChange(sync); YTFP.audioBoost.onChange(sync); sync();
     return { ...ui, sync, cleanup() { ui.cleanup(); bound?.removeEventListener('volumechange', sync); YTFP.settings.offChange(sync); YTFP.audioBoost.offChange(sync); } };
@@ -88,8 +90,7 @@ YTFP.surfaceControls = (() => {
 .ytfp-surface button:focus-visible, .ytfp-surface summary:focus-visible { outline:2px solid #fff; outline-offset:2px; }
 .ytfp-surface .ytfp-more > summary { list-style:none; }
 .ytfp-surface .ytfp-more > summary::-webkit-details-marker { display:none; }
-.ytfp-page-panel { position:absolute; left:50%; bottom:76px; transform:translateX(-50%); display:flex; align-items:center; flex-wrap:wrap; gap:5px; max-width:calc(100% - 16px); padding:6px; border-radius:15px; background:#121216e8; z-index:59; opacity:0; pointer-events:none; }
-.ytfp-page-panel { width:max-content; transition:opacity .16s ease; border:1px solid #ffffff20; box-shadow:0 4px 18px #0005; gap:8px; padding:8px; border-radius:16px; }
+.ytfp-page-panel { position:absolute; left:50%; bottom:76px; transform:translateX(-50%); display:flex; align-items:center; flex-wrap:wrap; width:max-content; max-width:calc(100% - 16px); gap:8px; padding:8px; border-radius:16px; border:1px solid #ffffff20; background:#121216e8; box-shadow:0 4px 18px #0005; z-index:59; opacity:0; pointer-events:none; transition:opacity .16s ease; }
 .ytfp-page-panel--visible { opacity:1; pointer-events:auto; }
 .ytfp-page-panel > .ytfp-btn, .ytfp-page-panel > details > summary { display:flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; padding:10px 12px; border-radius:10px; font-size:14px; font-weight:500; background:transparent; }
 .ytfp-page-panel > .ytfp-drag { min-width:24px; padding:8px 4px; color:#aaa; }
@@ -111,24 +112,6 @@ YTFP.surfaceControls = (() => {
 .ytfp-page-panel .ytfp-more-panel { position:absolute; bottom:calc(100% + 6px); right:0; width:280px; max-width:calc(100vw - 32px); max-height: min(330px,60vh); overflow:auto; padding:10px; border-radius:12px; background:#19191ef7; box-sizing:border-box; z-index:10030; }
 .ytfp-page-panel[data-menu-below=true] .ytfp-more-panel, .ytfp-page-panel[data-menu-below=true] .ytfp-disclosure-content { bottom:auto; top:calc(100% + 6px); }
 .ytfp-drag { touch-action:none; cursor:grab !important; }
-.ytfp-shorts-side { position:absolute; right:8px; top:64px; bottom:72px; display:flex; flex-direction:column; justify-content:center; align-items:stretch; gap:6px; z-index:10010; pointer-events:auto; max-width:min(35vw,120px); }
-.ytfp-shorts-side[data-side=left] { right:auto; left:8px; }
-.ytfp-shorts-side .ytfp-disclosure-content { right:calc(100% + 8px); bottom:0; }
-.ytfp-shorts-side[data-side=left] .ytfp-disclosure-content { left:calc(100% + 8px); right:auto; }
-.ytfp-shorts-side .ytfp-search-controls { display:flex; flex-direction:column; position:relative; }
-.ytfp-shorts-side form { position:absolute; right:calc(100% + 8px); width:180px; padding:8px; background:#222; border-radius:10px; z-index:10030; }
-.ytfp-shorts-side[data-side=left] form { right:auto; left:calc(100% + 8px); }
-.ytfp-shorts-side .ytfp-pinned-tools { display:flex; flex-direction:column; gap:3px; }
-.ytfp-shorts-side input[type=search] { box-sizing:border-box; width:100%; }
-.ytfp-shorts-side .ytfp-reaction { display:flex; flex-direction:column; align-items:center; justify-content:center; align-self:center; gap:3px; min-width:40px; }
-.ytfp-shorts-side .ytfp-reaction-count { font-size:10px; white-space:nowrap; }
-.ytfp-shorts-side .ytfp-reaction--on { background:#942525; }
-.ytfp-short-timeline { position:absolute; left:12px; right:12px; bottom:8px; z-index:10015; display:flex; align-items:center; gap:8px; padding:3px 8px; border-radius:10px; background:#121216cf; }
-.ytfp-short-timeline input { flex:1; min-width:0; height:30px; accent-color:#ff4040; touch-action:none; }
-.ytfp-short-timeline output { font:11px Arial,sans-serif; font-variant-numeric:tabular-nums; white-space:nowrap; color:#fff; }
-.ytfp-night-defs { position:absolute; width:0; height:0; pointer-events:none; }
-body.ytfp-night--warm video.html5-main-video { filter:url(#ytfp-night-warm); }
-body.ytfp-night--deep video.html5-main-video { filter:url(#ytfp-night-deep); }
 .ytfp-history-list { max-height:220px; overflow:auto; width:220px; max-width:60vw; }
 .ytfp-history-list button { display:block; width:100%; text-align:left; margin:3px 0; white-space:normal; }
 .ytfp-page-pl-list { display:flex; flex-direction:column; gap:4px; max-height:180px; overflow:auto; min-width:180px; }
@@ -136,8 +119,6 @@ body.ytfp-night--deep video.html5-main-video { filter:url(#ytfp-night-deep); }
 .ytfp-page-pl-list button[aria-pressed=true] { background:#a82020; }
 .ytfp-page-pl-form { display:flex; gap:4px; margin-top:6px; }
 .ytfp-page-pl-form input { flex:1; min-width:0; padding:5px 7px; border-radius:8px; border:1px solid #ffffff30; background:#2b2b30; color:#fff; font:inherit; }
-.ytfp-short-nav { position:absolute; bottom:48px; left:50%; transform:translateX(-50%); z-index:10010; display:flex; gap:4px; }
-@media(max-height:500px) { .ytfp-shorts-side { top:44px; gap:3px; } .ytfp-shorts-side button, .ytfp-shorts-side summary { padding:5px; min-height:28px; } }
 `;
     doc.head.append(style);
   }

@@ -259,12 +259,13 @@ YTFP.pipControls = (() => {
     }
 
     // --- Скорость: ползунок с шагами -----------------------------------------
-    const speedWrap = pipDocument.createElement("label");
+    const speedWrap = pipDocument.createElement("div");
     speedWrap.className = "ytfp-speed";
     YTFP.tooltips.attach(speedWrap, t("speedTooltip", "Playback speed"));
 
     const speedSlider = pipDocument.createElement("input");
     speedSlider.type = "range";
+    speedSlider.setAttribute("aria-label", t("speedTooltip", "Playback speed"));
     // Границы выравниваем по шагу: сетка range считается от min, и при
     // шаге 0.1 от 0.25 ровной единицы в ней не было — браузер подменял
     // 1x на ближайшее допустимое 1.05x.
@@ -279,17 +280,15 @@ YTFP.pipControls = (() => {
     speedSlider.step = String(speedStep);
     speedSlider.value = "1";
 
-    const speedLabel = pipDocument.createElement("button");
-    speedLabel.type = "button";
-    speedLabel.className = "ytfp-speed-label";
-    YTFP.tooltips.attach(speedLabel, t("speedCycleTooltip", "Speed presets: 1 → 1.5 → 2"));
+    const directSpeed = YTFP.surfaceControls.speed(pipDocument, getVideo);
+    YTFP.surfaceControls.install(pipDocument);
 
     function refreshSpeedControls() {
       const video = getVideo();
       const rate = video ? video.playbackRate : 1;
-      speedLabel.textContent = `${rate}x`;
       speedSlider.value = String(rate);
       paintSlider(speedSlider);
+      directSpeed.sync();
     }
 
     speedSlider.addEventListener("input", () => {
@@ -299,25 +298,21 @@ YTFP.pipControls = (() => {
       }
       paintSlider(speedSlider);
     });
-    speedLabel.addEventListener("click", () => {
-      const video = getVideo();
-      if (video) {
-        video.playbackRate = YTFP.utils.cycleSpeedPreset(video.playbackRate);
-      }
-    });
 
-    speedWrap.append(speedSlider, speedLabel);
+    speedWrap.append(speedSlider, directSpeed.element);
 
     // --- Громкость 0–300% (Web Audio) + быстрый Mute/Unmute ------------------
     const boostWrap = pipDocument.createElement("div");
     boostWrap.className = "ytfp-boost";
     YTFP.tooltips.attach(boostWrap, t("boostTooltip", "Volume: 0–100% quieter, above 100% boost"));
 
-    let volumeBeforeMute = 100;
+    let volumeBeforeMute = null;
+    let lastMutedIcon = null;
     const muteButton = pipDocument.createElement("button");
     muteButton.type = "button";
     muteButton.className = "ytfp-btn ytfp-mute-btn";
     muteButton.appendChild(createIcon(pipDocument, "volume"));
+    lastMutedIcon = false;
 
     const boostSlider = pipDocument.createElement("input");
     boostSlider.type = "range";
@@ -337,7 +332,10 @@ YTFP.pipControls = (() => {
       }
       muteButton.classList.toggle("ytfp-mute-btn--muted", isMuted);
       muteButton.setAttribute("aria-pressed", String(isMuted));
-      muteButton.replaceChildren(createIcon(pipDocument, isMuted ? "volumeMuted" : "volume"));
+      if (lastMutedIcon !== isMuted) {
+        lastMutedIcon = isMuted;
+        muteButton.replaceChildren(createIcon(pipDocument, isMuted ? "volumeMuted" : "volume"));
+      }
       YTFP.tooltips.attach(
         muteButton,
         isMuted ? t("unmuteTooltip", "Unmute") : t("muteTooltip", "Mute")
@@ -350,10 +348,9 @@ YTFP.pipControls = (() => {
       const current = YTFP.audioBoost.getBoostPercent(video);
       if (video.muted || current === 0) {
         video.muted = false;
-        const restore = Math.min(
-          volumeBeforeMute > 0 ? volumeBeforeMute : 100,
-          YTFP.settings.get().volumeBoostMax
-        );
+        const fallbackVolume = video.volume > 0 ? Math.round(video.volume * 100) : 100;
+        const target = volumeBeforeMute !== null && volumeBeforeMute > 0 ? volumeBeforeMute : fallbackVolume;
+        const restore = Math.min(target, YTFP.settings.get().volumeBoostMax);
         YTFP.audioBoost.setBoostPercent(video, restore);
       } else {
         volumeBeforeMute = current;
@@ -363,10 +360,15 @@ YTFP.pipControls = (() => {
     });
 
     boostSlider.addEventListener("input", () => {
-      const ok = YTFP.audioBoost.setBoostPercent(getVideo(), Number(boostSlider.value));
-      boostLabel.textContent = ok ? `${boostSlider.value}%` : "n/a";
+      const video = getVideo();
+      const ok = YTFP.audioBoost.setBoostPercent(video, Number(boostSlider.value));
+      if (!ok) {
+        refreshBoost();
+        return;
+      }
+      boostLabel.textContent = `${boostSlider.value}%`;
       paintSlider(boostSlider);
-      refreshMuteButton(Number(boostSlider.value), getVideo());
+      refreshMuteButton(Number(boostSlider.value), video);
     });
 
     // Громкость поменяли мимо ползунка (колесо мыши) — подтянуть его и подпись.
@@ -434,12 +436,13 @@ YTFP.pipControls = (() => {
           onOpenPlaylists();
         })
       : null;
+    const channelProfile = YTFP.channelProfiles.build(pipDocument);
     const menu = YTFP.pipMenu.build(pipDocument, [
       ...(!isShorts ? [["ab", "toolAb", "A–B repeat", abButton], ["loop", "toolLoop", "Repeat video", loopButton],
       ["autoplay", "toolAutoplay", "Autoplay", autoplayButton]] : []),
       ["copy", "toolCopy", "Copy link", copyButton], ["night", "toolNight", "Night mode", nightButton],
       ["sleep", "toolSleep", "Sleep timer", sleepWrap], ["comments", "toolComments", "Comments / chat", chatToggle],
-      ["profile", "profileSave", "Remember for this channel", YTFP.channelProfiles.build(pipDocument).element],
+      ["profile", "profileSave", "Remember for this channel", channelProfile.element],
       ["captions", "toolCaptions", "Captions", captions.element], ["size", "toolSize", "Window size", sizes],
       ...(playlistsButton ? [["playlists", "playlistsTitle", "Playlists", playlistsButton.element, true, (s) => Boolean(s.playlistsEnabled)]] : []),
       ...(history ? [["history", "shortsHistory", "History", history.element, false]] : [])
@@ -479,16 +482,16 @@ YTFP.pipControls = (() => {
       return makeRow("ytfp-row--nav", spacer, playbackRow, liveSlot);
     }
 
-    const directSpeed = YTFP.surfaceControls.speed(pipDocument, getVideo);
-    YTFP.surfaceControls.install(pipDocument);
-    // Keep the precise slider; the labelled disclosure offers direct presets.
-    speedLabel.replaceWith(directSpeed.element);
     if (isShorts) {
       YTFP.tooltips.attach(boostWrap, t('volumeShort','Volume'));
+      const reactionPair = (Array.isArray(reactionButtons)
+        ? reactionButtons
+        : [reactionButtons?.like, reactionButtons?.dislike]
+      ).filter(Boolean);
       bar.append(
         makeNavRow(navRow || playButton),
         makeRow('ytfp-row--shorts-volume', boostWrap),
-        makeRow('ytfp-row--shorts-tools', directSpeed.element, shortsAutoButton, search.element, menu.element),
+        makeRow('ytfp-row--shorts-tools', ...reactionPair, directSpeed.element, shortsAutoButton, search.element, menu.element),
         menu.pins
       );
     } else {
@@ -544,9 +547,6 @@ YTFP.pipControls = (() => {
         video.removeEventListener("loadedmetadata", resetAb);
       };
     });
-    refreshSpeedControls();
-    refreshPlayIcon();
-    refreshLiveState();
 
     // Горячие клавиши внутри PiP-окна: фокус там, страница их не слышит.
     const hotkeys = YTFP.playbackHotkeys.attach(pipDocument,{getVideo,isShorts,onPrev,onNext,refreshBoost});
@@ -556,7 +556,7 @@ YTFP.pipControls = (() => {
       document.removeEventListener("yt-navigate-finish", onNavigateResetAb);
       videoBinding.cleanup();
       hotkeys.cleanup();
-      sleep.cleanup(); captions.cleanup(); menu.cleanup(); search?.cleanup(); history?.cleanup(); playlistsButton?.cleanup();
+      sleep.cleanup(); captions.cleanup(); menu.cleanup(); channelProfile?.cleanup?.(); search?.cleanup(); history?.cleanup(); playlistsButton?.cleanup();
       YTFP.settings.offChange(applySettings);
       YTFP.audioBoost.offChange(refreshBoost);
     }

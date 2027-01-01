@@ -206,7 +206,7 @@ test('Shorts controls include visible auto-next with pressed state and separate 
   await YTFP.pip.open();
   const bar=win.document.querySelector('.ytfp-bottom');
   expect(bar.querySelector('.ytfp-row--shorts-volume')).not.toBeNull();
-  const auto=bar.querySelector('.ytfp-row--shorts-tools > button[aria-pressed]');
+  const auto=bar.querySelector('.ytfp-row--shorts-tools > button.ytfp-btn[aria-pressed]');
   expect(auto.getAttribute('aria-pressed')).toBe('false'); auto.click();
   expect(auto.getAttribute('aria-pressed')).toBe('true');
   expect(chrome.storage.sync.set).toHaveBeenCalledWith({shortsAutoNext:true});

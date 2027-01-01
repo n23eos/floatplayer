@@ -7,7 +7,7 @@ YTFP.settings = (() => {
   let cache = { ...YTFP.DEFAULT_SETTINGS };
   const listeners = new Set();
 
-  const { LEGACY_PANEL_SIZE_KEY, resolvePanelScale } = YTFP.settingsSchema;
+  const { LEGACY_PANEL_SIZE_KEY } = YTFP.settingsSchema;
 
   async function load() {
     try {

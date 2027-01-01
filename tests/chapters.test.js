@@ -146,7 +146,7 @@ describe("chapter progress UI", () => {
     const chapterUi = view.element.querySelector(".ytfp-chapters-ui");
     const current = chapterUi.querySelector(".ytfp-current-chapter");
     const toggle = chapterUi.querySelector(".ytfp-chapters-toggle");
-    const list = chapterUi.querySelector(".ytfp-chapters-list");
+    const list = pipDocument.querySelector(".ytfp-chapters-list");
 
     expect(current.textContent).toBe("Core idea");
     expect(current.getAttribute("aria-label")).toBe("Current chapter: Core idea");
@@ -231,7 +231,7 @@ describe("chapter progress UI", () => {
     await Promise.resolve();
 
     expect(view.element.querySelector(".ytfp-chapters-ui").hidden).toBe(true);
-    expect(view.element.querySelectorAll(".ytfp-chapter-button")).toHaveLength(0);
+    expect(pipDocument.querySelectorAll(".ytfp-chapter-button")).toHaveLength(0);
     view.cleanup();
   });
 

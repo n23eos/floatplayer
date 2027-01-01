@@ -13,6 +13,13 @@ YTFP.playlistsStore = (() => {
   const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
   const PLAYLIST_ID_RE = /^pl_[a-z0-9_-]{4,48}$/;
 
+  let opQueue = Promise.resolve();
+  function enqueue(fn) {
+    const next = opQueue.catch(() => {}).then(fn);
+    opQueue = next.catch(() => {});
+    return next;
+  }
+
   function cleanText(value, max) {
     return typeof value === "string" ? value.trim().slice(0, max) : "";
   }
@@ -89,13 +96,17 @@ YTFP.playlistsStore = (() => {
     return isValidPlaylistId(id) ? id : null;
   }
 
-  async function setSelectedId(id) {
+  async function setSelectedIdInternal(id) {
     const selectedId = isValidPlaylistId(id) ? id : null;
     await chrome.storage.local.set({ [META_KEY]: { selectedId } });
     return selectedId;
   }
 
-  async function create(name) {
+  function setSelectedId(id) {
+    return enqueue(() => setSelectedIdInternal(id));
+  }
+
+  async function createInternal(name) {
     const cleanName = cleanText(name, 100);
     if (!cleanName) throw new Error("Playlist name is required");
     const existing = await list();
@@ -117,35 +128,45 @@ YTFP.playlistsStore = (() => {
     return playlist;
   }
 
-  async function rename(id, name) {
-    const cleanName = cleanText(name, 100);
-    if (!cleanName) throw new Error("Playlist name is required");
-    const playlist = await get(id);
-    if (!playlist) return null;
-    const updated = { ...playlist, name: cleanName, updatedAt: Date.now() };
-    await chrome.storage.local.set({ [PREFIX + updated.id]: updated });
-    return updated;
+  function create(name) {
+    return enqueue(() => createInternal(name));
   }
 
-  async function remove(id) {
-    if (!isValidPlaylistId(id)) return false;
-    await chrome.storage.local.remove(PREFIX + id);
-    const selected = await getSelectedId();
-    if (selected === id) {
-      const remaining = await list();
-      await setSelectedId(remaining[0]?.id || null);
-    }
-    return true;
+  function rename(id, name) {
+    return enqueue(async () => {
+      const cleanName = cleanText(name, 100);
+      if (!cleanName) throw new Error("Playlist name is required");
+      const playlist = await get(id);
+      if (!playlist) return null;
+      const updated = { ...playlist, name: cleanName, updatedAt: Date.now() };
+      await chrome.storage.local.set({ [PREFIX + updated.id]: updated });
+      return updated;
+    });
   }
 
-  async function clearAll() {
-    const all = await chrome.storage.local.get(null);
-    const keys = Object.keys(all || {}).filter(
-      (key) => key.startsWith(PREFIX) || key === META_KEY
-    );
-    if (keys.length) {
-      await chrome.storage.local.remove(keys);
-    }
+  function remove(id) {
+    return enqueue(async () => {
+      if (!isValidPlaylistId(id)) return false;
+      await chrome.storage.local.remove(PREFIX + id);
+      const selected = await getSelectedId();
+      if (selected === id) {
+        const remaining = await list();
+        await setSelectedIdInternal(remaining[0]?.id || null);
+      }
+      return true;
+    });
+  }
+
+  function clearAll() {
+    return enqueue(async () => {
+      const all = await chrome.storage.local.get(null);
+      const keys = Object.keys(all || {}).filter(
+        (key) => key.startsWith(PREFIX) || key === META_KEY
+      );
+      if (keys.length) {
+        await chrome.storage.local.remove(keys);
+      }
+    });
   }
 
   async function ensureTarget(playlistId, defaultName = "My playlist") {
@@ -160,53 +181,59 @@ YTFP.playlistsStore = (() => {
     }
     const all = await list();
     if (all.length > 0) {
-      await setSelectedId(all[0].id);
+      await setSelectedIdInternal(all[0].id);
       return all[0];
     }
-    return create(defaultName);
+    return createInternal(defaultName);
   }
 
-  async function addItem(playlistId, rawItem, defaultName = "My playlist") {
-    const item = normalizeItem(rawItem);
-    if (!item) throw new Error("Invalid video item");
-    const playlist = await ensureTarget(playlistId, defaultName);
-    if (playlist.items.some((entry) => entry.videoId === item.videoId)) {
-      return { added: false, duplicate: true, playlist };
-    }
-    if (playlist.items.length >= MAX_ITEMS) {
-      throw new Error("Playlist item limit reached");
-    }
-    const updated = {
-      ...playlist,
-      items: [...playlist.items, item],
-      updatedAt: Date.now()
-    };
-    await chrome.storage.local.set({ [PREFIX + updated.id]: updated });
-    return { added: true, duplicate: false, playlist: updated };
+  function addItem(playlistId, rawItem, defaultName = "My playlist") {
+    return enqueue(async () => {
+      const item = normalizeItem(rawItem);
+      if (!item) throw new Error("Invalid video item");
+      const playlist = await ensureTarget(playlistId, defaultName);
+      if (playlist.items.some((entry) => entry.videoId === item.videoId)) {
+        return { added: false, duplicate: true, playlist };
+      }
+      if (playlist.items.length >= MAX_ITEMS) {
+        throw new Error("Playlist item limit reached");
+      }
+      const updated = {
+        ...playlist,
+        items: [...playlist.items, item],
+        updatedAt: Date.now()
+      };
+      await chrome.storage.local.set({ [PREFIX + updated.id]: updated });
+      return { added: true, duplicate: false, playlist: updated };
+    });
   }
 
-  async function removeItem(playlistId, videoId) {
-    if (!isValidVideoId(videoId)) return null;
-    const playlist = await get(playlistId);
-    if (!playlist) return null;
-    const nextItems = playlist.items.filter((entry) => entry.videoId !== videoId);
-    if (nextItems.length === playlist.items.length) return playlist;
-    const updated = { ...playlist, items: nextItems, updatedAt: Date.now() };
-    await chrome.storage.local.set({ [PREFIX + updated.id]: updated });
-    return updated;
+  function removeItem(playlistId, videoId) {
+    return enqueue(async () => {
+      if (!isValidVideoId(videoId)) return null;
+      const playlist = await get(playlistId);
+      if (!playlist) return null;
+      const nextItems = playlist.items.filter((entry) => entry.videoId !== videoId);
+      if (nextItems.length === playlist.items.length) return playlist;
+      const updated = { ...playlist, items: nextItems, updatedAt: Date.now() };
+      await chrome.storage.local.set({ [PREFIX + updated.id]: updated });
+      return updated;
+    });
   }
 
-  async function moveItem(playlistId, videoId, direction) {
-    const playlist = await get(playlistId);
-    if (!playlist) return null;
-    const index = playlist.items.findIndex((entry) => entry.videoId === videoId);
-    const target = index + (direction < 0 ? -1 : 1);
-    if (index < 0 || target < 0 || target >= playlist.items.length) return playlist;
-    const items = [...playlist.items];
-    [items[index], items[target]] = [items[target], items[index]];
-    const updated = { ...playlist, items, updatedAt: Date.now() };
-    await chrome.storage.local.set({ [PREFIX + updated.id]: updated });
-    return updated;
+  function moveItem(playlistId, videoId, direction) {
+    return enqueue(async () => {
+      const playlist = await get(playlistId);
+      if (!playlist) return null;
+      const index = playlist.items.findIndex((entry) => entry.videoId === videoId);
+      const target = index + (direction < 0 ? -1 : 1);
+      if (index < 0 || target < 0 || target >= playlist.items.length) return playlist;
+      const items = [...playlist.items];
+      [items[index], items[target]] = [items[target], items[index]];
+      const updated = { ...playlist, items, updatedAt: Date.now() };
+      await chrome.storage.local.set({ [PREFIX + updated.id]: updated });
+      return updated;
+    });
   }
 
   async function exportData() {
@@ -224,63 +251,65 @@ YTFP.playlistsStore = (() => {
     };
   }
 
-  async function importData(source) {
-    let parsed = source;
-    if (typeof source === "string") {
-      try {
-        parsed = JSON.parse(source);
-      } catch {
-        throw new Error("Invalid JSON");
+  function importData(source) {
+    return enqueue(async () => {
+      let parsed = source;
+      if (typeof source === "string") {
+        try {
+          parsed = JSON.parse(source);
+        } catch {
+          throw new Error("Invalid JSON");
+        }
       }
-    }
-    const entries = Array.isArray(parsed)
-      ? parsed
-      : Array.isArray(parsed?.playlists)
-        ? parsed.playlists
-        : null;
-    if (!entries) throw new Error("Invalid playlists format");
+      const entries = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.playlists)
+          ? parsed.playlists
+          : null;
+      if (!entries) throw new Error("Invalid playlists format");
 
-    const existing = await list();
-    let slots = MAX_PLAYLISTS - existing.length;
-    let importedCount = 0;
-    let skippedCount = 0;
-    const toWrite = {};
-    let firstImportedId = null;
+      const existing = await list();
+      let slots = MAX_PLAYLISTS - existing.length;
+      let importedCount = 0;
+      let skippedCount = 0;
+      const toWrite = {};
+      let firstImportedId = null;
 
-    for (const raw of entries) {
-      if (slots <= 0) {
-        skippedCount += 1;
-        continue;
+      for (const raw of entries) {
+        if (slots <= 0) {
+          skippedCount += 1;
+          continue;
+        }
+        const name = cleanText(raw?.name, 100);
+        if (!name) {
+          skippedCount += 1;
+          continue;
+        }
+        const candidate = normalizePlaylist({
+          id: makeId(),
+          name,
+          items: Array.isArray(raw.items) ? raw.items : [],
+          createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now() + importedCount,
+          updatedAt: Date.now()
+        });
+        if (!candidate) {
+          skippedCount += 1;
+          continue;
+        }
+        toWrite[PREFIX + candidate.id] = candidate;
+        if (!firstImportedId) firstImportedId = candidate.id;
+        importedCount += 1;
+        slots -= 1;
       }
-      const name = cleanText(raw?.name, 100);
-      if (!name) {
-        skippedCount += 1;
-        continue;
-      }
-      const candidate = normalizePlaylist({
-        id: makeId(),
-        name,
-        items: Array.isArray(raw.items) ? raw.items : [],
-        createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now() + importedCount,
-        updatedAt: Date.now()
-      });
-      if (!candidate) {
-        skippedCount += 1;
-        continue;
-      }
-      toWrite[PREFIX + candidate.id] = candidate;
-      if (!firstImportedId) firstImportedId = candidate.id;
-      importedCount += 1;
-      slots -= 1;
-    }
 
-    if (importedCount > 0) {
-      if (existing.length === 0 && firstImportedId) {
-        toWrite[META_KEY] = { selectedId: firstImportedId };
+      if (importedCount > 0) {
+        if (existing.length === 0 && firstImportedId) {
+          toWrite[META_KEY] = { selectedId: firstImportedId };
+        }
+        await chrome.storage.local.set(toWrite);
       }
-      await chrome.storage.local.set(toWrite);
-    }
-    return { importedCount, skippedCount };
+      return { importedCount, skippedCount };
+    });
   }
 
   return {

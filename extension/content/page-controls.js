@@ -112,9 +112,18 @@ YTFP.pageControls = (() => {
 
   function applyNightLevel() {
     YTFP.nightMode.applyTo(document, nightLevel);
+    const t = (key, fallback) => chrome.i18n.getMessage(key) || fallback;
+    const stateLabel = nightLevel === "deep"
+      ? t("nightStateDeep", "Deep")
+      : nightLevel === "warm"
+        ? t("nightStateWarm", "Warm")
+        : t("nightStateOff", "Off");
+    const fullLabel = `${t("toolNight", "Night mode")}: ${stateLabel}`;
     for (const button of document.querySelectorAll(`.${NIGHT_BUTTON_CLASS}`)) {
       button.dataset.night = nightLevel;
       button.setAttribute("aria-pressed", String(nightLevel !== "off"));
+      button.setAttribute("aria-label", fullLabel);
+      button.title = fullLabel;
     }
   }
 
@@ -138,6 +147,7 @@ YTFP.pageControls = (() => {
       // актуальное значение, когда видео вернётся.
       YTFP.settings.onChange(syncNightFromSettings);
     }
+    applyNightLevel();
   }
 
   /** Следующий уровень по кругу + подсветка всех кнопок Луны на странице. */

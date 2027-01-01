@@ -69,7 +69,7 @@ YTFP.pipSleep = (() => {
       if (countdown.textContent !== text) countdown.textContent = text;
       button.classList.toggle("ytfp-btn--active", active); button.dataset.active = String(active);
       const label = title + ": " + (state.mode === "end" ? t("sleepEnd", "End of video") : text);
-      button.setAttribute("aria-label", label); button.title = label;
+      YTFP.tooltips.attach(button, label);
       // Do not interrupt a custom duration while the active timer ticks.
       if (custom.hidden) select.value = state.mode === "time" ? "active" : state.mode === "end" ? "end" : "0";
       activeOption.hidden = state.mode !== "time";
@@ -102,6 +102,12 @@ YTFP.pipSleep = (() => {
       if (panel.hidden || event.key !== "Escape") return;
       event.preventDefault(); event.stopImmediatePropagation(); close(true);
     }
+    function clearConsume() {
+      consumeClick = false;
+    }
+    function scheduleClearConsume() {
+      if (consumeClick) setTimeout(clearConsume, 0);
+    }
     function outside(event) {
       const isOutside = !root.contains(event.target) && !panel.contains(event.target);
       if (event.type === "pointerdown") consumeClick = !panel.hidden && isOutside;
@@ -113,13 +119,23 @@ YTFP.pipSleep = (() => {
     const reveal = () => {
       if (!sleeping) return;
       doc.body.classList.add("ytfp-peek"); clearTimeout(peek);
-      peek = setTimeout(() => doc.body.classList.remove("ytfp-peek"), 3000);
+      peek = setTimeout(() => {
+        if (doc.querySelector(".ytfp-bottom:hover, .ytfp-bottom:focus-within") ||
+            (!panel.hidden && (panel.matches?.(":hover") || panel.contains(doc.activeElement)))) {
+          reveal();
+          return;
+        }
+        doc.body.classList.remove("ytfp-peek");
+      }, 3000);
     };
     const moved = () => close();
     doc.addEventListener("ytfp-dismiss-tool-popovers", moved);
     doc.addEventListener("mousemove", reveal); doc.addEventListener("focusin", reveal);
     doc.addEventListener("keydown", keydown, true); root.addEventListener("ytfp-tool-moved", moved);
     win.addEventListener("pointerdown", outside, true); win.addEventListener("click", outside, true);
+    win.addEventListener("pointerup", scheduleClearConsume, true);
+    win.addEventListener("pointercancel", clearConsume, true);
+    win.addEventListener("blur", clearConsume);
     win.addEventListener("resize", position);
     YTFP.sleepTimer.onChange(refresh); refresh(YTFP.sleepTimer.get());
     return { element: root, cleanup() {
@@ -129,6 +145,9 @@ YTFP.pipSleep = (() => {
       doc.removeEventListener("keydown", keydown, true); root.removeEventListener("ytfp-tool-moved", moved);
       doc.removeEventListener("ytfp-dismiss-tool-popovers", moved);
       win.removeEventListener("pointerdown", outside, true); win.removeEventListener("click", outside, true);
+      win.removeEventListener("pointerup", scheduleClearConsume, true);
+      win.removeEventListener("pointercancel", clearConsume, true);
+      win.removeEventListener("blur", clearConsume);
       win.removeEventListener("resize", position);
     } };
   }

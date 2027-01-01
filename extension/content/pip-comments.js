@@ -177,6 +177,8 @@ YTFP.pipComments = (() => {
 
     const status = pipDocument.createElement("div");
     status.className = "ytfp-comments-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
     root.append(list, status);
 
     // Поколение: пока летит запрос, видео в окне могло смениться. Ответ
@@ -185,11 +187,29 @@ YTFP.pipComments = (() => {
     let currentVideoId = null;
     let nextToken = null;
     let isLoading = false;
+    let paginationFailed = false;
     let controller = null;
 
-    function setStatus(text) {
-      status.textContent = text;
-      status.hidden = !text;
+    function setStatus(text, retryFn = null) {
+      status.replaceChildren();
+      if (!text && !retryFn) {
+        status.hidden = true;
+        return;
+      }
+      status.hidden = false;
+      if (text) {
+        const span = pipDocument.createElement("span");
+        span.textContent = text;
+        status.append(span);
+      }
+      if (retryFn) {
+        const btn = pipDocument.createElement("button");
+        btn.type = "button";
+        btn.className = "ytfp-btn ytfp-comments-retry";
+        btn.textContent = t("historyRetry", "Retry");
+        btn.addEventListener("click", retryFn);
+        status.append(btn);
+      }
     }
 
     function renderComment(comment) {
@@ -259,6 +279,7 @@ YTFP.pipComments = (() => {
         if (expectedGeneration !== generation) {
           return; // видео сменилось, ответ уже не про него
         }
+        paginationFailed = false;
         if (!token) {
           // Первый вызов был про видео целиком — из него достаём токен
           // секции комментариев и сразу просим первую порцию.
@@ -289,7 +310,21 @@ YTFP.pipComments = (() => {
           return;
         }
         console.warn("[YTFP] Could not load comments:", error);
-        setStatus(t("commentsError", "Could not load comments"));
+        if (!token) {
+          const failedVideoId = currentVideoId;
+          currentVideoId = null;
+          setStatus(t("commentsError", "Could not load comments"), () => {
+            load(failedVideoId);
+          });
+        } else {
+          paginationFailed = true;
+          setStatus(t("commentsError", "Could not load comments"), () => {
+            if (!controller || expectedGeneration !== generation) return;
+            paginationFailed = false;
+            setStatus(t("commentsLoading", "Loading…"));
+            loadPage(token, expectedGeneration, controller.signal);
+          });
+        }
       } finally {
         if (expectedGeneration === generation) {
           isLoading = false;
@@ -310,6 +345,7 @@ YTFP.pipComments = (() => {
       currentVideoId = videoId;
       nextToken = null;
       isLoading = false;
+      paginationFailed = false;
       list.replaceChildren();
       list.scrollTop = 0;
       setStatus(t("commentsLoading", "Loading…"));
@@ -320,7 +356,7 @@ YTFP.pipComments = (() => {
     // наблюдатель создаётся в мире страницы, а цель живёт в документе
     // PiP-окна, и срабатывания оттуда ждать не приходится.
     function onScroll() {
-      if (isLoading || !nextToken) {
+      if (isLoading || paginationFailed || !nextToken) {
         return;
       }
       const restPx = list.scrollHeight - list.scrollTop - list.clientHeight;
